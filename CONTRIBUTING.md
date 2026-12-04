@@ -1,46 +1,25 @@
-## Contributing
+# Contributing
 
-We welcome contributions of all kinds to improve this project! Here's how you can get involved:
+Bug reports, documentation improvements, and code contributions are welcome. For substantial changes, open an issue first so the scope and approach can be discussed.
 
-1. **Fork the Repository**: Start by forking the repository to your GitHub account.
+## Development setup
 
-2. **Clone Your Fork**: Clone the forked repository to your local machine:
+Install the tools listed in the [README](README.md#quick-start), then run `make setup` to install dependencies and prepare the bounded local sample. This downloads approximately 0.1 GiB of public dataset files. The full archive is never downloaded by the default setup.
 
-   ```bash
-   git clone <repo_url>
-   cd repo_dir
-   ```
+## Changes and pull requests
 
-3. **Create a Branch**: Create a new branch for your feature or bug fix:
-
-   ```bash
-   git checkout -b feature-name
-   ```
-
-4. **Make Changes**: Make your changes to the codebase. Be sure to follow existing code style and conventions.
-
-5. **Commit Changes**: Commit your changes with a clear and descriptive message:
+1. Fork the repository and create a branch for the change.
+2. Keep each change focused and describe its user or research impact.
+3. Add or update tests when behavior changes.
+4. Run the relevant checks before opening a pull request:
 
    ```bash
-   git commit -m "Add detailed description of the changes"
+   make test
+   pnpm lint
+   pnpm build
+   cargo fmt --all -- --check
    ```
 
-6. **Push Changes**: Push your changes to your fork:
+5. Open a pull request against `main`. Include a concise summary, the checks run, and any data or methodology limitations.
 
-   ```bash
-   git push origin feature-name
-   ```
-
-7. **Submit a Pull Request**: Open a pull request from your branch to the main repository's branch. Include a detailed description of your changes and the problem they solve.
-
-8. **Review and Feedback**: Participate in the review process. Make any requested changes, and your contribution will be merged!
-
-### Guidelines
-
-- Ensure your code follows the existing style and conventions.
-- Include tests for any new functionality or bug fixes.
-- Write clear, concise commit messages and pull request descriptions.
-
-### Issues
-
-Feel free to report bugs or suggest enhancements by creating an issue. Be sure to include detailed information about the problem and, if possible, steps to reproduce it.
+Do not commit downloaded Parquet files, generated local datasets, credentials, or `.env` files. Keep source data attribution and license terms with any derived or redistributed dataset. See [dataset analysis](docs/DATASET_ANALYSIS.md) and [data quality and provenance](docs/DATA_QUALITY.md).

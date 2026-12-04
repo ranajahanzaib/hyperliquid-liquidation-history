@@ -1,0 +1,148 @@
+openapi: 3.1.0
+info:
+  title: Reservoir Sample Research API
+  version: 0.1.0
+  description: Local, sample-scoped historical data. Responses include source and coverage context where applicable.
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /api/v1/health:
+    get:
+      summary: Check API health
+      responses:
+        "200":
+          description: Service is ready
+  /api/v1/overview:
+    get:
+      summary: Read the generated sample overview
+      responses:
+        "200":
+          description: Sample aggregates and reference series
+  /api/v1/markets:
+    get:
+      summary: List market groups present in the sample
+      responses:
+        "200":
+          description: At most the top twelve market groups
+  /api/v1/markets/{id}:
+    get:
+      summary: Read a market group from the sample
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200": { description: Market summary }
+        "404": { description: Market is not in the loaded sample }
+  /api/v1/markets/{id}/candles:
+    get:
+      summary: Read BTC 1 minute candles for the sample day
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200": { description: BTC candle observations }
+        "404": { description: Other market candles are not loaded }
+  /api/v1/markets/{id}/liquidations:
+    get:
+      summary: Read BTC liquidation minute aggregates
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200": { description: BTC minute aggregates }
+  /api/v1/markets/{id}/liquidity:
+    get:
+      summary: Read BTC sampled order-book summary series
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200": { description: Derived top-20 depth summaries }
+  /api/v1/venues:
+    get:
+      summary: Read sample venue totals
+      responses:
+        "200": { description: Venue counts and quote notional }
+  /api/v1/venues/{id}:
+    get:
+      summary: Read one venue's sample totals
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200": { description: Venue totals and matching top market groups }
+        "404": { description: Venue is not present in sample }
+  /api/v1/liquidations:
+    get:
+      summary: Read bounded overall minute aggregates
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 10000, default: 10000 }
+      responses:
+        "200": { description: Minute aggregates; not individual fills }
+  /api/v1/cascades:
+    get:
+      summary: Detect elevated liquidation clusters using prior-only rolling median and MAD
+      parameters:
+        - in: query
+          name: baseline_minutes
+          schema: { type: integer, minimum: 20, maximum: 1440 }
+        - in: query
+          name: mad_multiplier
+          schema: { type: number, minimum: 0, maximum: 100 }
+        - in: query
+          name: absolute_floor_usdc
+          schema: { type: number, minimum: 0, maximum: 1000000000000000 }
+        - in: query
+          name: minimum_active_minutes
+          schema: { type: integer, minimum: 2, maximum: 100 }
+        - in: query
+          name: merge_gap_minutes
+          schema: { type: integer, minimum: 0, maximum: 30 }
+      responses:
+        "200":
+          {
+            description: Candidate clusters,
+            configuration and sample coverage; not causal claims,
+          }
+        "429": { description: Bounded analytics concurrency limit reached }
+  /api/v1/cascades/{id}:
+    get:
+      summary: Read a default-configuration episode candidate by start epoch milliseconds
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200": { description: Episode candidate }
+        "404": { description: No matching candidate in sample }
+  /api/v1/cascades/{id}/replay:
+    get:
+      summary: Read minute activity and reference series for an episode window
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200": { description: Sample aggregate replay data with limitations }
+        "404": { description: No matching candidate in sample }
+  /api/v1/orderbooks/snapshot:
+    get:
+      summary: Read a matching BTC snapshot summary
+      parameters:
+        - in: query
+          name: timestamp_utc
+          required: true
+          schema: { type: string, format: date-time }
+      responses:
+        "200": { description: Derived BTC top-of-book and top-20 depth summary }
+        "404": { description: Snapshot is not in sample payload }
+  /api/v1/data/coverage:
+    get:
+      summary: Read local sample coverage and source revision
+      responses:
+        "200": { description: Coverage metadata }
+  /api/v1/data/provenance:
+    get:
+      summary: Read sample source attribution and generation metadata
+      responses:
+        "200": { description: Provenance metadata }
+components:
+  parameters:
+    id:
+      in: path
+      name: id
+      required: true
+      schema: { type: string }
