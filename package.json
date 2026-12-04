@@ -1,6 +1,7 @@
 {
   "name": "hyperliquid-liquidation-history",
   "private": true,
+  "packageManager": "pnpm@11.29.0",
   "scripts": {
     "dev": "pnpm --dir apps/web dev",
     "build": "pnpm --dir apps/web build",

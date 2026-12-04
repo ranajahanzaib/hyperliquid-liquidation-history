@@ -1,2 +1,11 @@
 packages:
   - apps/*
+
+# Match pnpm's supply-chain policy in both local installs and CI.
+minimumReleaseAge: 1440
+
+# Keep transitive dependencies on versions old enough for the policy cutoff.
+overrides:
+  baseline-browser-mapping: 2.11.41
+  electron-to-chromium: 1.5.499
+  get-tsconfig: 4.14.3
