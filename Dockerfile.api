@@ -1,0 +1,14 @@
+FROM rust:slim AS build
+WORKDIR /workspace
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+RUN cargo build --release --locked -p liquidation-api
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates wget && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /workspace/target/release/liquidation-api /usr/local/bin/liquidation-api
+ENV API_ADDR=0.0.0.0:8080
+ENV OVERVIEW_JSON=/app/data/aggregates/sample-overview.json
+EXPOSE 8080
+ENTRYPOINT ["liquidation-api"]

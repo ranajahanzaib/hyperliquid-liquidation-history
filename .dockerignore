@@ -1,0 +1,16 @@
+.git
+.next
+.pnpm-store
+node_modules
+**/node_modules
+.venv
+target
+**/target
+coverage
+*.log
+.env*
+data/raw
+data/normalized
+data/manifests
+__pycache__
+**/__pycache__
