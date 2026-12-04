@@ -1,0 +1,11 @@
+[package]
+name = "reservoir"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+liquidation-ingestion = { path = "../ingestion" }
+liquidation-processing = { path = "../processing" }
+serde_json.workspace = true
+tokio.workspace = true

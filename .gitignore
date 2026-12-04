@@ -43,11 +43,14 @@ test-timings.json
 
 # Misc
 .DS_Store
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
 
 # Logs
 *.log
@@ -72,5 +75,20 @@ yarn-error.log*
 
 # Python
 venv
+__pycache__/
+*.py[cod]
 
 PLAN.md
+
+# pnpm workspace local cache
+.pnpm-store/
+node_modules/
+apps/*/node_modules/
+
+# Downloaded source data is local and must not be committed
+/data/raw/
+/data/normalized/
+/data/aggregates/
+.venv/
+apps/*/next-env.d.ts
+apps/web/AGENTS.md

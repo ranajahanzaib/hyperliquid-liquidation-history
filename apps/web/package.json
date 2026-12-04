@@ -1,0 +1,30 @@
+{
+  "name": "web",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack --hostname 127.0.0.1",
+    "build": "next build --webpack",
+    "start": "next start --hostname 127.0.0.1",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@tanstack/react-query": "latest",
+    "d3": "latest",
+    "gsap": "latest",
+    "lucide-react": "latest",
+    "lightweight-charts": "latest",
+    "next": "latest",
+    "react": "latest",
+    "react-dom": "latest"
+  },
+  "devDependencies": {
+    "@types/d3": "latest",
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "eslint": ">=8.0.0 <10.0.0",
+    "eslint-config-next": "latest",
+    "tailwindcss": "latest",
+    "typescript": ">=5.1.0 <6.1.0"
+  }
+}

@@ -1,0 +1,31 @@
+[workspace]
+members = ["crates/domain", "crates/processing", "crates/ingestion", "crates/api", "crates/cli"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+version = "0.1.0"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "net", "time", "fs"] }
+axum = { version = "0.8", features = ["json", "query", "macros"] }
+tower-http = { version = "0.6", features = ["cors", "compression-gzip", "trace", "timeout"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+polars = { version = "0.55", default-features = false, features = ["lazy", "parquet", "dtype-decimal", "fmt", "timezones"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+futures-util = "0.3"
+sha2 = "0.11"
+hex = "0.4"
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.test]
+debug = 0
+incremental = false
