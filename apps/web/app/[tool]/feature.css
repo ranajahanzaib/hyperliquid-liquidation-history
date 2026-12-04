@@ -1,0 +1,454 @@
+.featureShell {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 78% -20%, #10232166, transparent 45%), #080b10;
+  color: #e8edf5;
+}
+.featureTop {
+  height: 58px;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 30px;
+  border-bottom: 1px solid #252d39;
+  background: #0a0e14f2;
+  color: #8b98a9;
+  font:
+    11px ui-monospace,
+    monospace;
+}
+.featureTop > a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #65d3c7;
+  text-decoration: none;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.featureTop small {
+  font-size: 8px;
+  color: #778697;
+}
+.featureContent {
+  max-width: 1450px;
+  margin: auto;
+  padding: 30px 32px;
+}
+.featureIntro {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 5px 0 20px;
+}
+.featureIntro h1 {
+  font-size: 25px;
+  margin: 7px 0;
+}
+.featureIntro p,
+.featurePanel header p {
+  color: #8391a1;
+  font-size: 11px;
+  margin: 5px 0;
+}
+.featureBadge {
+  border: 1px solid #31554d;
+  padding: 7px 10px;
+  border-radius: 4px;
+  color: #7ad4c8;
+  font:
+    9px ui-monospace,
+    monospace;
+}
+.featureBadge i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4de2cf;
+  margin-right: 7px;
+}
+.featureStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.featureStat,
+.featurePanel {
+  border: 1px solid #252d39;
+  background: #10151d;
+  border-radius: 5px;
+}
+.featureStat {
+  padding: 14px;
+}
+.featureStat span {
+  display: block;
+  color: #8391a1;
+  font:
+    9px ui-monospace,
+    monospace;
+  text-transform: uppercase;
+}
+.featureStat b {
+  display: block;
+  margin-top: 10px;
+  font:
+    21px ui-monospace,
+    monospace;
+}
+.featurePanel {
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+.featurePanel > header {
+  min-height: 65px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #252d39;
+}
+.featurePanel h2 {
+  font-size: 14px;
+  margin: 0 0 4px;
+}
+.featurePanel header p {
+  max-width: 900px;
+  line-height: 1.5;
+}
+.dataTable {
+  width: 100%;
+  overflow: auto;
+}
+.tableHead,
+.tableRow {
+  min-width: 680px;
+  display: grid;
+  grid-template-columns: 1.1fr 1.1fr 0.7fr 0.8fr 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid #202832;
+  font-size: 10px;
+}
+.tableHead {
+  color: #758394;
+  font:
+    8px ui-monospace,
+    monospace;
+  text-transform: uppercase;
+}
+.tableRow {
+  color: #9aa6b5;
+}
+.tableRow b {
+  color: #d8e0e8;
+  text-align: right;
+  font:
+    10px ui-monospace,
+    monospace;
+}
+.tableHead span:last-child {
+  text-align: right;
+}
+.ticker {
+  color: #dce3ec;
+  font-weight: 600;
+}
+.marketDirectory {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+  padding: 0 16px;
+}
+.directoryRow {
+  min-height: 60px;
+  display: grid;
+  grid-template-columns: 30px 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+  color: #aab5c2;
+  text-decoration: none;
+  border-bottom: 1px solid #202832;
+  font-size: 10px;
+}
+.directoryRow:hover {
+  background: #131b24;
+}
+.directoryRow b,
+.directoryRow strong {
+  color: #e0e6ed;
+}
+.directoryRow strong {
+  font:
+    10px ui-monospace,
+    monospace;
+}
+.directoryRow small {
+  display: block;
+  color: #738193;
+  margin-top: 4px;
+  font-size: 8px;
+}
+.marketRank {
+  font:
+    9px ui-monospace,
+    monospace;
+  color: #687687;
+}
+.venueRows {
+  padding: 9px 16px;
+}
+.venueRow {
+  min-height: 43px;
+  display: grid;
+  grid-template-columns: 100px minmax(80px, 1fr) 85px 100px;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid #202832;
+  color: #9ba8b8;
+  font-size: 10px;
+}
+.venueRow > b {
+  color: #dce3ec;
+}
+.venueRow strong {
+  text-align: right;
+  color: #dce3ec;
+  font:
+    10px ui-monospace,
+    monospace;
+}
+.venueBar {
+  height: 5px;
+  border-radius: 3px;
+  background: #1e2731;
+  overflow: hidden;
+}
+.venueBar i {
+  height: 100%;
+  display: block;
+  background: #4de2cf;
+}
+.hourGrid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  padding: 16px;
+}
+.hourCell {
+  min-height: 66px;
+  border: 1px solid #26333d;
+  background: color-mix(in srgb, #2fbfa9 calc(var(--heat) * 66%), #10151d);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.hourCell b {
+  font:
+    10px ui-monospace,
+    monospace;
+  color: #a5b4c1;
+}
+.hourCell span {
+  font:
+    10px ui-monospace,
+    monospace;
+  color: #e4edf0;
+}
+.chartLegend {
+  padding: 0 16px 15px;
+  color: #8290a0;
+  font-size: 9px;
+}
+.coverageFact,
+.methodRow {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 16px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #202832;
+  font-size: 11px;
+}
+.coverageFact > b,
+.methodRow > b {
+  color: #8795a5;
+}
+.coverageFact span,
+.methodRow span {
+  color: #c0cad5;
+  line-height: 1.6;
+}
+.coverageFact a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #75d7ca;
+  text-decoration: none;
+}
+.coverageFact code,
+.featureNotice code {
+  color: #aed0ff;
+  font-family: ui-monospace, monospace;
+}
+.featureNotice {
+  margin: 14px 16px;
+  padding: 13px 14px;
+  border-left: 2px solid #56beb0;
+  background: #121d20;
+  color: #a8b8c1;
+  font-size: 10px;
+  line-height: 1.7;
+}
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 0 18px;
+  color: #80d7cb;
+  font-size: 10px;
+  text-decoration: none;
+}
+.featureFooter {
+  border-top: 1px solid #252d39;
+  padding: 14px 2px;
+  color: #6f7d8d;
+  font:
+    9px ui-monospace,
+    monospace;
+}
+@media (max-width: 700px) {
+  .featureContent {
+    padding: 20px 12px;
+  }
+  .featureTop {
+    padding: 0 13px;
+  }
+  .featureTop > span {
+    display: none;
+  }
+  .featureStats {
+    grid-template-columns: 1fr;
+  }
+  .featureIntro {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .marketDirectory {
+    grid-template-columns: 1fr;
+    padding: 0 10px;
+  }
+  .venueRow {
+    grid-template-columns: 65px minmax(40px, 1fr) 65px 75px;
+    gap: 6px;
+    font-size: 8px;
+  }
+  .venueRow strong {
+    font-size: 8px;
+  }
+  .hourGrid {
+    grid-template-columns: repeat(4, 1fr);
+    padding: 10px;
+  }
+  .coverageFact,
+  .methodRow {
+    grid-template-columns: 90px 1fr;
+    gap: 8px;
+    padding: 11px;
+    font-size: 10px;
+  }
+  .tableHead,
+  .tableRow {
+    padding: 9px 10px;
+  }
+}
+.replayChart {
+  height: 230px;
+  padding: 10px 16px 0;
+  position: relative;
+}
+.replayChart svg {
+  width: 100%;
+  height: 190px;
+  overflow: visible;
+}
+.replayChart svg line {
+  stroke: #28313c;
+  stroke-width: 1;
+}
+.replayChart svg path {
+  fill: none;
+  stroke: #a7c7ff;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.replayChartMeta {
+  display: flex;
+  justify-content: space-between;
+  color: #8290a0;
+  font:
+    8px ui-monospace,
+    monospace;
+}
+.replayControls {
+  min-height: 48px;
+  border-top: 1px solid #252d39;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+}
+.replayControls button {
+  width: 30px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #303b49;
+  border-radius: 4px;
+  background: #141b24;
+  color: #a9b7c5;
+  cursor: pointer;
+}
+.replayControls button:hover {
+  color: #e7eef5;
+  border-color: #4f7774;
+}
+.replayControls .playButton {
+  color: #78d9cc;
+  background: #152523;
+}
+.replayControls input {
+  flex: 1;
+  min-width: 80px;
+  accent-color: #4de2cf;
+}
+.replayControls span {
+  color: #8391a1;
+  font:
+    8px ui-monospace,
+    monospace;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .replayControls {
+    flex-wrap: wrap;
+  }
+  .replayControls input {
+    order: 5;
+    flex-basis: 100%;
+  }
+  .replayControls span {
+    margin-left: auto;
+  }
+  .replayChart {
+    padding: 9px 10px 0;
+  }
+  .replayChartMeta {
+    gap: 6px;
+    font-size: 7px;
+  }
+}
