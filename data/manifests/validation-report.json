@@ -1,0 +1,251 @@
+{
+  "source_revision": "6b40203b4363771c26d4b1ecfda7dca92263e3d4",
+  "sample_day_utc": "2026-10-08",
+  "generated_at_utc": "2026-12-04T03:22:55.678038+00:00",
+  "engine": "DuckDB 2.0.1",
+  "liquidations": {
+    "fills": 80887,
+    "absolute_fill_notional_quote_units": "336699429.53399699998489500000",
+    "markets": 288,
+    "venues": 4,
+    "backstop_fills": 0
+  },
+  "candles": {
+    "all_asset_class_rows": 371420,
+    "perpetual_rows": 330264,
+    "invalid_ohlc_rows": 0
+  },
+  "orderbooks": {
+    "snapshots": 483840,
+    "invalid_or_empty_sides": 0,
+    "crossed_best_quotes": 0
+  },
+  "schemas": {
+    "candles_1m": [
+      {
+        "name": "minute",
+        "type": "TIMESTAMP WITH TIME ZONE",
+        "nullable": "YES"
+      },
+      {
+        "name": "coin",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "dex",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "asset_class",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "open",
+        "type": "DECIMAL(20,10)",
+        "nullable": "YES"
+      },
+      {
+        "name": "high",
+        "type": "DECIMAL(20,10)",
+        "nullable": "YES"
+      },
+      {
+        "name": "low",
+        "type": "DECIMAL(20,10)",
+        "nullable": "YES"
+      },
+      {
+        "name": "close",
+        "type": "DECIMAL(20,10)",
+        "nullable": "YES"
+      },
+      {
+        "name": "volume",
+        "type": "DECIMAL(38,10)",
+        "nullable": "YES"
+      }
+    ],
+    "liquidations": [
+      {
+        "name": "coin",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "dex",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "asset_class",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "base_symbol",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "quote_symbol",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "price",
+        "type": "DECIMAL(20,10)",
+        "nullable": "YES"
+      },
+      {
+        "name": "size",
+        "type": "DECIMAL(20,10)",
+        "nullable": "YES"
+      },
+      {
+        "name": "side",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "timestamp",
+        "type": "TIMESTAMP WITH TIME ZONE",
+        "nullable": "YES"
+      },
+      {
+        "name": "direction",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "realized_pnl",
+        "type": "DECIMAL(20,10)",
+        "nullable": "YES"
+      },
+      {
+        "name": "tx_hash",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "order_id",
+        "type": "UBIGINT",
+        "nullable": "YES"
+      },
+      {
+        "name": "trade_id",
+        "type": "UBIGINT",
+        "nullable": "YES"
+      },
+      {
+        "name": "fee",
+        "type": "DECIMAL(20,10)",
+        "nullable": "YES"
+      },
+      {
+        "name": "fee_token",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "address",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "crossed",
+        "type": "BOOLEAN",
+        "nullable": "YES"
+      },
+      {
+        "name": "start_position",
+        "type": "DECIMAL(20,10)",
+        "nullable": "YES"
+      },
+      {
+        "name": "client_order_id",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "builder",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "builder_fee",
+        "type": "DECIMAL(20,10)",
+        "nullable": "YES"
+      },
+      {
+        "name": "deployer_fee",
+        "type": "DECIMAL(20,10)",
+        "nullable": "YES"
+      },
+      {
+        "name": "priority_gas",
+        "type": "DECIMAL(20,10)",
+        "nullable": "YES"
+      },
+      {
+        "name": "twap_id",
+        "type": "UBIGINT",
+        "nullable": "YES"
+      },
+      {
+        "name": "is_liquidation",
+        "type": "BOOLEAN",
+        "nullable": "YES"
+      },
+      {
+        "name": "liquidation_mark_px",
+        "type": "DECIMAL(20,10)",
+        "nullable": "YES"
+      },
+      {
+        "name": "liquidation_method",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      }
+    ],
+    "orderbooks_perps": [
+      {
+        "name": "coin",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "dex",
+        "type": "VARCHAR",
+        "nullable": "YES"
+      },
+      {
+        "name": "time",
+        "type": "TIMESTAMP",
+        "nullable": "YES"
+      },
+      {
+        "name": "block_time_ms",
+        "type": "BIGINT",
+        "nullable": "YES"
+      },
+      {
+        "name": "block_number",
+        "type": "UBIGINT",
+        "nullable": "YES"
+      },
+      {
+        "name": "bids",
+        "type": "STRUCT(px VARCHAR, sz VARCHAR, n UINTEGER)[]",
+        "nullable": "YES"
+      },
+      {
+        "name": "asks",
+        "type": "STRUCT(px VARCHAR, sz VARCHAR, n UINTEGER)[]",
+        "nullable": "YES"
+      }
+    ]
+  }
+}

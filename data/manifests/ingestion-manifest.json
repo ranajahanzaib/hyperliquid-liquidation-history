@@ -1,0 +1,34 @@
+{
+  "source_repository": "Hydromancer/hyperliquid-reservoir",
+  "source_revision": "6b40203b4363771c26d4b1ecfda7dca92263e3d4",
+  "profile": "sample",
+  "dataset_license": "cc-by-4.0",
+  "fetched_at_utc": "2026-12-04T03:14:12.437968+00:00",
+  "files": [
+    {
+      "path": "data/raw/candles_1m/candles_1m_2026-10-08.parquet",
+      "source_path": "candles_1m/candles_1m_2026-10-08.parquet",
+      "size": 7131591,
+      "oid": "3ea5a6463e23a363717c4969930b60360cee271b",
+      "payload_checksum": "4523de430bad9720350ba7283a2449203c6a1ab46f484f9f6d3878ec4d596dee",
+      "status": "downloaded"
+    },
+    {
+      "path": "data/raw/liquidations/liquidations_2026-10.parquet",
+      "source_path": "liquidations/liquidations_2026-10.parquet",
+      "size": 27491151,
+      "oid": "d111da2149065cd2057bb2417c34e8b4f19934a4",
+      "payload_checksum": "96cf4188866fa8372db88c030d26fe215682e78b9729e73c80fe5e26e00c8108",
+      "status": "cached"
+    },
+    {
+      "path": "data/raw/orderbooks_perps/orderbooks_perps_2026-10-08.parquet",
+      "source_path": "orderbooks_perps/orderbooks_perps_2026-10-08.parquet",
+      "size": 72635859,
+      "oid": "8159972cae0d82ccc6fb73f48a38c0f31e5bda47",
+      "payload_checksum": "13ad264b41c1d51463e8c6a297f70686d813faa4e9a51f60d43c199691518401",
+      "status": "downloaded"
+    }
+  ],
+  "failures": []
+}
