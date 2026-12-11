@@ -275,6 +275,10 @@ fn activity_rows(s: &AppState) -> Vec<MinuteActivity> {
                 short_notional: decimal(&v["short_notional_usdc"]),
                 fill_count: v["fills"].as_u64().unwrap_or(0),
                 markets: vec![],
+                venues: vec![],
+                price: None,
+                observed_depth: None,
+                spread_bps: None,
             })
         })
         .map(|row| (row.timestamp_ms, row))
@@ -298,6 +302,10 @@ fn activity_rows(s: &AppState) -> Vec<MinuteActivity> {
                     short_notional: 0.0,
                     fill_count: 0,
                     markets: vec![],
+                    venues: vec![],
+                    price: None,
+                    observed_depth: None,
+                    spread_bps: None,
                 })
         })
         .collect::<Vec<_>>()
