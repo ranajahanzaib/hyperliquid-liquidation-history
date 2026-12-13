@@ -27,7 +27,7 @@ flowchart LR
 | `crates/api` | Serve sample summaries and cascade calculations | Loads one overview JSON at process start |
 | `apps/web` | Render the research UI and same-origin routes | All displayed history is bounded by local inputs |
 
-The Rust processing crate offers lazy Parquet inspection and candle validation. The sample processor is Python and DuckDB. There is no implemented atomic publication pipeline for partitioned analytical Parquet, no DuckDB-backed query service, and no full-history ingestion/normalization workflow yet.
+The Rust processing crate offers lazy Parquet inspection and bounded-memory canonical normalization for liquidation, candle, and order-book source partitions. It writes partition-scoped Parquet outputs and structured quarantine diagnostics. The sample overview processor remains Python and DuckDB; there is no DuckDB-backed query service or cross-partition publication workflow yet.
 
 ## Local request flow
 

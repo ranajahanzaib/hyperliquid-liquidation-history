@@ -8,6 +8,60 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = env::args().skip(1);
     let command = args.next().unwrap_or_else(|| "help".into());
     match command.as_str() {
+        "normalize" => {
+            let args = args.collect::<Vec<_>>();
+            let get = |key: &str| {
+                args.iter()
+                    .position(|arg| arg == key)
+                    .and_then(|index| args.get(index + 1))
+                    .cloned()
+            };
+            let value_flags = ["--dataset", "--revision", "--output"];
+            let mut inputs = Vec::new();
+            let mut cursor = 0;
+            while cursor < args.len() {
+                if value_flags.contains(&args[cursor].as_str()) {
+                    if cursor + 1 >= args.len() || args[cursor + 1].starts_with("--") {
+                        return Err(format!("{} requires a value", args[cursor]).into());
+                    }
+                    cursor += 2;
+                } else if args[cursor].starts_with("--") {
+                    return Err(format!("unknown normalize option: {}", args[cursor]).into());
+                } else {
+                    inputs.push(PathBuf::from(&args[cursor]));
+                    cursor += 1;
+                }
+            }
+            if inputs.len() != 1 {
+                return Err("usage: reservoir normalize <file-or-directory> --dataset liquidations|candles_1m|orderbooks_perps --revision SOURCE_SHA [--output data/processed]".into());
+            }
+            let dataset = get("--dataset").ok_or("normalize requires --dataset")?;
+            if !["liquidations", "candles_1m", "orderbooks_perps"].contains(&dataset.as_str()) {
+                return Err(format!("unknown source dataset: {dataset}").into());
+            }
+            let revision = get("--revision").ok_or("normalize requires --revision")?;
+            let output = PathBuf::from(get("--output").unwrap_or_else(|| "data/processed".into()));
+            let files = input_parquet_files(&inputs[0])?;
+            if files.is_empty() {
+                return Err(format!(
+                    "no Parquet source files found under {}",
+                    inputs[0].display()
+                )
+                .into());
+            }
+            let input_count = files.len();
+            let mut outputs = 0usize;
+            for file in files {
+                let written = liquidation_processing::normalize_source_file(
+                    &file, &dataset, &output, &revision,
+                )?;
+                outputs += written.len();
+                println!("{} -> {} canonical file(s)", file.display(), written.len());
+            }
+            println!(
+                "Processed {input_count} source file(s) into {outputs} canonical Parquet file(s)."
+            );
+        }
         "inventory" => {
             let root = args.next().unwrap_or_else(|| "data/raw".into());
             let files = liquidation_ingestion::inventory(Path::new(&root))?;
@@ -235,11 +289,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         _ => {
             println!(
-                "Reservoir data toolkit\n\nCommands:\n  inventory [data/raw]\n  inspect <parquet-path> <column,column> [--market COIN] [--venue DEX]\n  ingest <file-or-directory> [more inputs] [--output DIR] [--dataset NAME,...] [--start DATE --end DATE]\n  download --profile sample|research|full [--date YYYY-MM-DD] [--start DATE --end DATE] [--datasets NAME,...] [--concurrency N]"
+                "Reservoir data toolkit\n\nCommands:\n  inventory [data/raw]\n  inspect <parquet-path> <column,column> [--market COIN] [--venue DEX]\n  ingest <file-or-directory> [more inputs] [--output DIR] [--dataset NAME,...] [--start DATE --end DATE]\n  normalize <file-or-directory> --dataset liquidations|candles_1m|orderbooks_perps --revision SOURCE_SHA [--output data/processed]\n  download --profile sample|research|full [--date YYYY-MM-DD] [--start DATE --end DATE] [--datasets NAME,...] [--concurrency N]"
             );
         }
     }
     Ok(())
+}
+
+fn input_parquet_files(path: &Path) -> io::Result<Vec<PathBuf>> {
+    if path.is_file() {
+        return Ok(path
+            .extension()
+            .is_some_and(|extension| extension == "parquet")
+            .then(|| vec![path.to_owned()])
+            .unwrap_or_default());
+    }
+    let mut pending = vec![path.to_owned()];
+    let mut files = Vec::new();
+    while let Some(directory) = pending.pop() {
+        for entry in std::fs::read_dir(directory)? {
+            let entry = entry?;
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path
+                .extension()
+                .is_some_and(|extension| extension == "parquet")
+            {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    Ok(files)
 }
 
 fn parse_datasets(value: &str) -> Result<Vec<String>, Box<dyn std::error::Error>> {

@@ -87,6 +87,7 @@ After `make setup`:
 - `cargo run -p reservoir -- inventory data/raw` — inventories local Parquet files and sizes.
 - `cargo run -p reservoir -- ingest /path/to/incoming --output data/raw` — validates, de-duplicates, imports, or quarantines local source Parquet and updates the ingestion manifest.
 - `cargo run -p reservoir -- inspect data/raw/liquidations/liquidations_2026-10.parquet coin,dex,timestamp --market BTC --venue hyperliquid` — lazily projects and filters local Parquet rows via Polars.
+- `cargo run -p reservoir -- normalize data/raw/liquidations/liquidations_2026-10.parquet --dataset liquidations --revision SOURCE_SHA --output data/processed` — validates and normalizes source partitions, writing canonical Parquet and quarantine diagnostics.
 
 To refresh the local Python data environment directly:
 
@@ -107,15 +108,15 @@ make build        # Builds the Next.js production bundle
 - **Next.js (`apps/web`)**: App Router research interface serving sample-backed liquidation totals, BTC price and liquidation series, sampled top-20 depth, venue totals, market rankings, an hourly notional heatmap, cascade replay, coverage, and methodology views with dark and light themes.
 - **Rust Workspace (`crates/`)**:
   - `liquidation-domain` — market identity, position-side semantics, and prior-only cascade candidate detection.
-  - `liquidation-processing` — lazy Polars Parquet inspection and candle validation.
+  - `liquidation-processing` — bounded-memory canonical Parquet normalization, rollups, order-book features, slippage estimates, and quarantine diagnostics.
   - `liquidation-ingestion` — local Parquet inventory and resumable downloader.
   - `liquidation-api` — Axum sample API serving market/venue summaries, bounded minute aggregates, cascade candidates/replay, and BTC order-book snapshots.
   - `reservoir` — CLI for inventory, inspection, and profile-based downloads.
 - **Python & DuckDB (`scripts/`)**: Discovery, ingestion helpers, deterministic sample aggregation, and invariant validation.
 
-The current release is a sample-scoped research application and does not yet normalize or query the full Parquet history. Fill-level pagination, all-market candles, fill-level replay, historical slippage, multi-period event studies, correlations, data exports, and browser end-to-end tests are not included. Docker and Compose files are provided for local deployment; hosted production deployment has not been verified.
+The current release is a sample-scoped research application. Canonical Parquet normalization is available locally, while the API and UI do not yet query the full Parquet history. Fill-level pagination, all-market candle browsing, fill-level replay, API-backed historical slippage, multi-period event studies, correlations, data exports, and browser end-to-end tests are not included. Docker and Compose files are provided for local deployment; hosted production deployment has not been verified.
 
-Further documentation: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [dataset analysis](docs/DATASET_ANALYSIS.md) · [XYZ cash-open liquidation analysis](docs/XYZ_OPEN_ANALYSIS.md) · [cascade method](docs/CASCADE_DETECTION.md) · [order-book method](docs/ORDERBOOK_METHODOLOGY.md) · [performance](docs/PERFORMANCE.md) · [deployment](docs/DEPLOYMENT.md) · [limitations](docs/LIMITATIONS.md).
+Further documentation: [canonical processing](docs/PROCESSING.md) · [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [dataset analysis](docs/DATASET_ANALYSIS.md) · [XYZ cash-open liquidation analysis](docs/XYZ_OPEN_ANALYSIS.md) · [cascade method](docs/CASCADE_DETECTION.md) · [order-book method](docs/ORDERBOOK_METHODOLOGY.md) · [performance](docs/PERFORMANCE.md) · [deployment](docs/DEPLOYMENT.md) · [limitations](docs/LIMITATIONS.md).
 
 ## Community
 
