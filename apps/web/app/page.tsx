@@ -18,6 +18,8 @@ import {
 import Link from "next/link";
 import { hierarchy, treemap, treemapSquarify } from "d3";
 import { createChart, createSeriesMarkers, HistogramSeries, LineSeries, type UTCTimestamp } from "lightweight-charts";
+import { MarketDataTable } from "@/components/market-data-table";
+import { FullscreenButton } from "@/components/fullscreen-button";
 import { useEffect, useRef, useState } from "react";
 
 type Point = {
@@ -143,6 +145,28 @@ export default function Home() {
   const [data, setData] = useState<Overview | null>(null);
   const [venueFilter, setVenueFilter] = useState("all");
   const [marketFilter, setMarketFilter] = useState("all");
+  const [globalSearch, setGlobalSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  useEffect(() => {
+    const sync = () => {
+      const params = new URLSearchParams(window.location.search);
+      setVenueFilter(params.get("venue") ?? "all");
+      setMarketFilter(params.get("market") ?? "all");
+      setGlobalSearch(params.get("q") ?? "");
+      setDateFrom(params.get("from") ?? "");
+      setDateTo(params.get("to") ?? "");
+      setTheme(document.documentElement.classList.contains("light"));
+    };
+    const onTheme = (event: Event) => setTheme(Boolean((event as CustomEvent<boolean>).detail));
+    sync();
+    window.addEventListener("reservoir-params", sync);
+    window.addEventListener("reservoir-theme", onTheme);
+    return () => {
+      window.removeEventListener("reservoir-params", sync);
+      window.removeEventListener("reservoir-theme", onTheme);
+    };
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/v1/overview", { signal: controller.signal })
@@ -162,9 +186,12 @@ export default function Home() {
       })
     : null;
   const sample = data !== null;
+  const dateInLoadedSample = !data || (!dateFrom || data.date_utc >= dateFrom) && (!dateTo || data.date_utc <= dateTo);
   const filteredMarkets = (data?.markets ?? []).filter((market) =>
+    dateInLoadedSample &&
     (venueFilter === "all" || market.venue === venueFilter) &&
-    (marketFilter === "all" || market.market_id === marketFilter),
+    (marketFilter === "all" || market.market_id === marketFilter) &&
+    (!globalSearch.trim() || `${market.coin} ${market.market_id} ${market.venue}`.toLowerCase().includes(globalSearch.trim().toLowerCase())),
   );
   const filteredIds = new Set(filteredMarkets.map((market) => market.market_id));
   const filteredNotional = filteredMarkets.reduce((sum, market) => sum + Number(market.notional_usdc), 0);
@@ -180,6 +207,23 @@ export default function Home() {
     totals.set(market.venue, total);
     return totals;
   }, new Map<string, { venue: string; fills: number; notional_usdc: number }>());
+  const updateQuery = (changes: Record<string, string | null>) => {
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    window.dispatchEvent(new Event("reservoir-params"));
+  };
+  const toggleTheme = () => setTheme((current) => {
+    const next = !current;
+    document.documentElement.classList.toggle("light", next);
+    document.documentElement.classList.toggle("dark", !next);
+    localStorage.setItem("reservoir-theme", next ? "light" : "dark");
+    window.dispatchEvent(new CustomEvent("reservoir-theme", { detail: next }));
+    return next;
+  });
   const books = data?.btc_orderbook_features_1m ?? [];
   const avgDepth = books.length
     ? books.reduce(
@@ -256,7 +300,7 @@ export default function Home() {
             <ShieldCheck size={16} />
             <span>Methodology</span>
           </a>
-          <button className="navItem muted" onClick={() => setTheme(!theme)}>
+          <button className="navItem muted" onClick={toggleTheme}>
             <Settings2 size={16} />
             <span>{theme ? "Dark appearance" : "Appearance"}</span>
           </button>
@@ -287,7 +331,7 @@ export default function Home() {
           <div className="topActions">
             <button
               className="iconButton"
-              onClick={() => setTheme(!theme)}
+              onClick={toggleTheme}
               title="Toggle appearance"
             >
               <Settings2 size={17} />
@@ -339,13 +383,13 @@ export default function Home() {
                 <b>{sample ? selectedDate : "No local sample loaded"}</b>
               </div>
               <label className="overviewFilter">Venue
-                <select value={venueFilter} onChange={(event) => { setVenueFilter(event.target.value); setMarketFilter("all"); }}>
+                <select value={venueFilter} onChange={(event) => { setVenueFilter(event.target.value); setMarketFilter("all"); updateQuery({ venue: event.target.value === "all" ? null : event.target.value, market: null }); }}>
                   <option value="all">All venues</option>
                   {(data?.venue_totals ?? []).map((venue) => <option key={venue.venue} value={venue.venue}>{venue.venue}</option>)}
                 </select>
               </label>
               <label className="overviewFilter">Market
-                <select value={marketFilter} onChange={(event) => setMarketFilter(event.target.value)}>
+                <select value={marketFilter} onChange={(event) => { setMarketFilter(event.target.value); updateQuery({ market: event.target.value === "all" ? null : event.target.value }); }}>
                   <option value="all">All markets</option>
                   {filteredMarkets.map((market) => <option key={market.market_id} value={market.market_id}>{market.coin} · {market.venue}</option>)}
                 </select>
@@ -429,6 +473,7 @@ export default function Home() {
                     <i className="legendShort" />
                     Short liquidations
                   </span>
+                  <FullscreenButton />
                 </div>
               </div>
               {sample ? (
@@ -618,19 +663,20 @@ export default function Home() {
           {sample && (
             <div className="overviewVisualGrid">
               <section className="panel overviewVisual" id="treemap">
-                <div className="panelHeader"><div><div className="sectionEyebrow">MARKET SHARE</div><h2>Liquidation notional by market</h2><p>Area represents absolute executed fill notional · filtered sample day</p></div></div>
+                <div className="panelHeader"><div><div className="sectionEyebrow">MARKET SHARE</div><h2>Liquidation notional by market</h2><p>Area represents absolute executed fill notional · filtered sample day</p></div><FullscreenButton /></div>
                 <MarketTreemap markets={filteredMarkets} />
+                <details className="accessibleTableDetails"><summary>View market values as a table</summary><MarketDataTable rows={filteredMarkets} /></details>
               </section>
               <section className="panel overviewVisual">
-                <div className="panelHeader"><div><div className="sectionEyebrow">DAILY ACTIVITY</div><h2>{new Date(`${data.date_utc.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })} calendar</h2><p>Liquidation activity in the published monthly source file</p></div></div>
+                <div className="panelHeader"><div><div className="sectionEyebrow">DAILY ACTIVITY</div><h2>{new Date(`${data.date_utc.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })} calendar</h2><p>Liquidation activity in the published monthly source file</p></div><FullscreenButton /></div>
                 <ActivityCalendar month={data.date_utc.slice(0, 7)} days={aggregateDays(data.daily_liquidation_activity.filter((row) => filteredIds.has(row.market_id)))} />
               </section>
               <section className="panel overviewVisual">
-                <div className="panelHeader"><div><div className="sectionEyebrow">POSITION COMPOSITION</div><h2>Long and short closures</h2><p>Counts and notional for selected markets</p></div></div>
+                <div className="panelHeader"><div><div className="sectionEyebrow">POSITION COMPOSITION</div><h2>Long and short closures</h2><p>Counts and notional for selected markets</p></div><FullscreenButton /></div>
                 <SideComposition markets={filteredMarkets} />
               </section>
               <section className="panel overviewVisual">
-                <div className="panelHeader"><div><div className="sectionEyebrow">FILL SIZE</div><h2>Liquidation size distribution</h2><p>Within-market deciles, filtered by selection</p></div></div>
+                <div className="panelHeader"><div><div className="sectionEyebrow">FILL SIZE</div><h2>Liquidation size distribution</h2><p>Within-market deciles, filtered by selection</p></div><FullscreenButton /></div>
                 <SizeDistribution rows={data.liquidation_size_distribution.filter((row) => filteredIds.has(row.market_id))} />
               </section>
               <section className="panel overviewVisual largestPanel">
@@ -821,6 +867,21 @@ function LightweightStressChart({ data, marketIds, marketFilter, venueFilter, ep
     const price = chart.addSeries(LineSeries, { color: "#a7c7ff", lineWidth: 2, priceScaleId: "right", title: "BTC return (%)", lastValueVisible: false, priceLineVisible: false });
     const long = chart.addSeries(HistogramSeries, { color: "rgba(255, 98, 109, .78)", priceScaleId: "left", title: "Long positions closed", lastValueVisible: false, priceLineVisible: false, base: 0 });
     const short = chart.addSeries(HistogramSeries, { color: "rgba(53, 213, 178, .78)", priceScaleId: "left", title: "Short positions closed", lastValueVisible: false, priceLineVisible: false, base: 0 });
+    const tooltip = document.createElement("div");
+    tooltip.className = "chartCrosshairTooltip";
+    tooltip.hidden = true;
+    element.parentElement?.append(tooltip);
+    const showTooltip = (event: Parameters<typeof chart.subscribeCrosshairMove>[0] extends (arg: infer T) => unknown ? T : never) => {
+      if (!event.point || !event.time) { tooltip.hidden = true; return; }
+      const timestamp = new Date(Number(event.time) * 1000).toISOString().replace("T", " ").slice(0, 19) + " UTC";
+      const priceValue = event.seriesData.get(price) as { value?: number } | undefined;
+      const longValue = event.seriesData.get(long) as { value?: number } | undefined;
+      const shortValue = event.seriesData.get(short) as { value?: number } | undefined;
+      const exactNotional = (value: number) => `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value)} USDC`;
+      tooltip.textContent = `${timestamp}\nPrice return: ${priceValue?.value === undefined ? "No candle observed" : `${priceValue.value.toFixed(3)}%`}\nLong closures: ${longValue?.value === undefined ? "No liquidation observation" : exactNotional(longValue.value)}\nShort closures: ${shortValue?.value === undefined ? "No liquidation observation" : exactNotional(Math.abs(shortValue.value))}\nObservation status: local sample`;
+      tooltip.hidden = false;
+    };
+    chart.subscribeCrosshairMove(showTooltip);
     const selectedPrices = priceMarketId === "hyperliquid|perp|BTC" ? data.btc_candles_1m : priceMarketId ? data.market_candles_15m.filter((candle) => candle.market_id === priceMarketId) : [];
     const firstClose = Number(selectedPrices[0]?.close ?? 0);
     price.setData(selectedPrices.map((candle) => ({ time: Math.floor(Date.parse(candle.timestamp_utc) / 1000) as UTCTimestamp, value: firstClose ? (Number(candle.close) / firstClose - 1) * 100 : 0 })));
@@ -846,9 +907,9 @@ function LightweightStressChart({ data, marketIds, marketFilter, venueFilter, ep
     const from = Math.floor((dayStart + startMinute * 60000) / 1000) as UTCTimestamp;
     const to = Math.floor((dayStart + endMinute * 60000) / 1000) as UTCTimestamp;
     chart.timeScale().setVisibleRange({ from, to });
-    const resize = new ResizeObserver(() => chart.applyOptions({ width: element.clientWidth }));
+    const resize = new ResizeObserver(() => chart.applyOptions({ width: element.clientWidth, height: element.clientHeight }));
     resize.observe(element);
-    return () => { resize.disconnect(); chart.remove(); };
+    return () => { resize.disconnect(); chart.unsubscribeCrosshairMove(showTooltip); tooltip.remove(); chart.remove(); };
   }, [data, selectedIds, priceMarketId, episodes, startMinute, endMinute]);
   const label = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
   return <div className="lightweightChartWrap"><div className="chartRange"><label>From <input aria-label="Chart range start" type="range" min="0" max="1425" step="15" value={startMinute} onChange={(event) => setStartMinute(Math.min(Number(event.target.value), endMinute - 15))} /><b>{label(startMinute)}</b></label><label>To <input aria-label="Chart range end" type="range" min="15" max="1439" step="15" value={endMinute} onChange={(event) => setEndMinute(Math.max(Number(event.target.value), startMinute + 15))} /><b>{label(endMinute)}</b></label></div><div className="chartLegend"><span><i className="legendPrice" /> {priceMarketId ? `${priceMarketId.split("|").at(-1)} return` : "Price unavailable for this venue"}</span><span><i className="legendLong" /> Long closures</span><span><i className="legendShort" /> Short closures</span><span><i className="legendCascade" /> Cascade candidate</span></div><div className="chartCanvas" ref={host} role="img" aria-label={`Filtered liquidation activity and market price chart for ${data.date_utc} UTC`} /><p className="chartFootNote">Price is normalized to the first observed close for the selected market when available. Liquidation bars and cascade markers follow the selected filters. Other market prices use fifteen-minute candles; BTC uses one-minute candles. All times UTC.</p></div>;

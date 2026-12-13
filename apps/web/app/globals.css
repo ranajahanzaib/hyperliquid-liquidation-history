@@ -1,4 +1,11 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
 :root {
+  --globalbar-height: 58px;
   --bg: #080b10;
   --surface: #10151d;
   --surface2: #141b24;
@@ -17,6 +24,36 @@
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
 * {
   box-sizing: border-box;
@@ -1475,5 +1512,184 @@ h1 {
   .methodNote {
     grid-template-columns: 1fr;
     gap: 5px;
+  }
+}
+
+@theme inline {
+  --font-heading: var(--font);
+  --font-sans: var(--font);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--surface2);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: #8b98a9;
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: #252d39;
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+.globalCommandBar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 20px;
+  border-bottom: 1px solid #252d39;
+  background: rgba(8, 11, 16, .96);
+  color: #dbe4ee;
+  backdrop-filter: blur(14px);
+}
+.app .sidebar { top: var(--globalbar-height); height: calc(100vh - var(--globalbar-height)); }
+.app .topbar, .featureTop { top: var(--globalbar-height); }
+.globalCommandBrand, .globalCommandControls, .globalCommandControls label,
+.globalSearchControl, .coverageIndicator { display: flex; align-items: center; }
+.globalCommandBrand { gap: 8px; color: #4de2cf; font: 10px var(--mono); letter-spacing: .8px; white-space: nowrap; }
+.globalCommandBrand code { color: #91a0b1; font: 9px var(--mono); padding-left: 8px; border-left: 1px solid #303b49; }
+.globalCommandControls { gap: 8px; min-width: 0; }
+.globalCommandControls label { gap: 6px; color: #8d9aaa; font-size: 9px; white-space: nowrap; }
+.globalCommandControls label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+.globalCommandControls input[type="date"], .globalCommandControls select {
+  height: 31px; max-width: 155px; padding: 0 8px; border: 1px solid #2a3440;
+  border-radius: 4px; background: #11171f; color: #dce3ec; font-size: 10px;
+}
+.globalCommandControls select { max-width: 130px; }
+.globalSearchControl { gap: 7px; width: 175px; height: 31px; padding: 0 7px; border: 1px solid #2a3440; border-radius: 4px; background: #11171f; color: #8290a1; }
+.globalSearchControl input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: #e8edf5; font-size: 10px; }
+.globalSearchControl input::placeholder { color: #8290a1; }
+.shortcutKey { border: 0; background: transparent; padding: 0; cursor: pointer; color: #8492a2; }
+.shortcutKey kbd { border: 1px solid #35404d; border-radius: 3px; padding: 2px 4px; white-space: nowrap; font: 9px var(--mono); }
+.coverageIndicator { gap: 6px; color: #9ba8b6; text-decoration: none; white-space: nowrap; font-size: 9px; }
+.coverageIndicator i { width: 6px; height: 6px; border-radius: 50%; background: #f5b942; }
+.coverageIndicator .coverageOnline { background: #4de2cf; }
+.coverageIndicator .coverageUnknown { background: #f5b942; }
+.themeToggle, .resetFilters { height: 30px; border: 1px solid #303b49; border-radius: 4px; background: #11171f; color: #aab6c3; cursor: pointer; }
+.themeToggle { width: 31px; display: grid; place-items: center; }
+.resetFilters { padding: 0 8px; font-size: 9px; }
+.globalRangeNotice { padding: 8px 20px; border-bottom: 1px solid #584a2c; background: #211b11; color: #e7c777; font-size: 11px; }
+.globalCommandBar button:focus-visible, .globalCommandBar input:focus-visible, .globalCommandBar select:focus-visible,
+.chartFullscreenButton:focus-visible, .accessibleTableDetails summary:focus-visible { outline: 2px solid #4de2cf; outline-offset: 2px; }
+.globalCommandBar + .app .topbar, .globalCommandBar ~ .featureShell .featureTop { top: 58px; }
+.globalCommandBar ~ .globalRangeNotice + .app .topbar, .globalCommandBar ~ .globalRangeNotice ~ .featureShell .featureTop { top: 58px; }
+.commandHint { margin-left: auto; color: #8290a1; font-size: 10px; }
+.chartFullscreenButton { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border: 1px solid #2c3744; border-radius: 4px; background: #11171f; color: #9ba8b6; cursor: pointer; }
+.panel:fullscreen, .featurePanel:fullscreen { overflow: auto; padding: 20px; background: var(--bg); }
+.panel:fullscreen .chartCanvas { height: min(70vh, 760px); }
+.accessibleTableDetails { margin: 8px 12px 12px; border-top: 1px solid #252d39; color: #9aa7b6; }
+.accessibleTableDetails summary { width: fit-content; padding: 10px 0; cursor: pointer; color: #81d9cd; font-size: 10px; }
+.marketDataTableWrap { max-height: 320px; overflow: auto; }
+.marketDataTable { width: 100%; border-collapse: collapse; text-align: left; font-size: 10px; }
+.marketDataTable caption { padding: 8px; text-align: left; color: #8391a1; }
+.marketDataTable th, .marketDataTable td { padding: 7px 8px; border-bottom: 1px solid #252d39; }
+.marketDataTable th { position: sticky; top: 0; background: #10151d; color: #cbd5df; }
+.marketDataTable td:nth-child(n+3) { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.marketDataTable tfoot td { color: #8391a1; }
+.lightweightChartWrap { position: relative; }
+.chartCrosshairTooltip { position: absolute; z-index: 5; top: 36px; left: 14px; padding: 8px 10px; border: 1px solid #384454; border-radius: 4px; background: #0b1017; color: #e5edf5; box-shadow: 0 6px 24px #0007; font: 10px/1.6 var(--mono); white-space: pre-line; pointer-events: none; }
+.light .globalCommandBar { border-color: #d6dee5; background: rgba(246,248,250,.96); color: #263342; }
+.light .globalCommandBrand code, .light .coverageIndicator { color: #5f6e7e; }
+.light .globalCommandControls input[type="date"], .light .globalCommandControls select, .light .globalSearchControl,
+.light .themeToggle, .light .resetFilters { border-color: #d0d9e0; background: #fff; color: #354354; }
+.light .globalSearchControl input { color: #263342; }
+.light .globalRangeNotice { border-color: #e1d4af; background: #faf4e4; color: #6e5420; }
+.light .featureShell { background: #eef2f5; color: #202b38; }
+.light .featureTop { border-color: #d6dee5; background: rgba(246,248,250,.96); color: #5f6e7e; }
+.light .featurePanel, .light .featureStat { border-color: #d7dfe5; background: #fff; }
+.light .featurePanel h1, .light .featurePanel h2, .light .featurePanel h3 { color: #202b38; }
+.light .marketDataTable th { background: #f5f7f9; color: #354354; }
+@media (max-width: 1100px) {
+  :root { --globalbar-height: 72px; }
+  .globalCommandBar { align-items: flex-start; flex-direction: column; gap: 7px; padding: 8px 14px; }
+  .globalCommandControls { width: 100%; overflow-x: auto; padding-bottom: 2px; }
+  .globalCommandControls input[type="date"] { width: 130px; }
+  .globalSearchControl { flex: 1; min-width: 135px; }
+}
+@media (max-width: 650px) {
+  :root { --globalbar-height: 72px; }
+  .globalCommandControls { gap: 6px; }
+  .globalCommandControls label:nth-child(2), .globalMarketControl, .coverageIndicator { display: none; }
+  .globalCommandControls select { max-width: 110px; }
+  .globalCommandBrand code { display: none; }
+  .globalSearchControl { min-width: 120px; }
+  .globalCommandBar + .app .topbar, .globalCommandBar ~ .featureShell .featureTop,
+  .globalCommandBar ~ .globalRangeNotice + .app .topbar, .globalCommandBar ~ .globalRangeNotice ~ .featureShell .featureTop { top: 58px; }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
   }
 }
