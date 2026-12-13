@@ -43,7 +43,22 @@ type Data = {
     executed_fill_notional_usdc: string;
   };
   top_markets: Row[];
-  venue_totals: Array<{ venue: string; fills: number; notional_usdc: string }>;
+  markets: Array<Row & {
+    long_fills: number; short_fills: number;
+    long_notional_usdc: string | null; short_notional_usdc: string | null;
+  }>;
+  venue_totals: Array<{
+    venue: string; fills: number; notional_usdc: string; markets: number;
+    long_fills: number; short_fills: number;
+    long_notional_usdc: string | null; short_notional_usdc: string | null;
+    backstop_fills: number;
+  }>;
+  venue_liquidations_by_minute: Array<{ venue: string; timestamp_utc: string; notional_usdc: string; fills: number; long_notional_usdc: string | null; short_notional_usdc: string | null }>;
+  observatory: {
+    common_coverage: { start_utc: string; end_exclusive_utc: string; days: number };
+    calendar: Array<{ date_utc: string; datasets: Record<string, "observed" | "zero_activity" | "missing" | "unavailable" | "partial"> }>;
+    quality: Record<string, number | null>;
+  };
   liquidations_by_minute: Minute[];
   btc_candles_1m: Array<{ timestamp_utc: string; close: string }>;
   btc_orderbook_features_1m: Array<{
@@ -232,27 +247,32 @@ export default function ToolPage() {
         </Panel>
       )}
       {tool === "venues" && (
-        <Panel
-          title="Observed liquidation activity by venue"
-          note="Counts and absolute executed fill notional use the selected UTC sample day; they are not exposure-adjusted risk estimates."
-        >
-          <div className="venueRows">
-            {data.venue_totals.map((v) => (
-              <div className="venueRow" key={v.venue}>
-                <b>{v.venue}</b>
-                <div className="venueBar">
-                  <i
-                    style={{
-                      width: `${Math.max(2, (Number(v.notional_usdc) / Number(data.venue_totals[0]?.notional_usdc ?? 1)) * 100)}%`,
-                    }}
-                  />
-                </div>
-                <span>{fmt(v.fills)} fills</span>
-                <strong>{usd(v.notional_usdc)}</strong>
-              </div>
-            ))}
-          </div>
-        </Panel>
+        <>
+          <Panel
+            title="Venue comparison · common sample day"
+            note={`All venues use the same complete UTC interval: ${data.observatory.common_coverage.start_utc.slice(0, 10)} · normalized notional is per ${data.observatory.common_coverage.days}-day common period. Small multiples use a separate scale per venue; absolute volume is not an exposure-adjusted risk measure.`}
+          >
+            <div className="venueSmallMultiples">
+              {data.venue_totals.map((venue) => (
+                <Link href={`/venues/${encodeURIComponent(venue.venue)}`} className="venueSmallLink" key={venue.venue}>
+                  <VenueSmallMultiple venue={venue.venue} rows={data.venue_liquidations_by_minute} />
+                </Link>
+              ))}
+            </div>
+            <div className="venueCompareWrap">
+              <table className="venueCompareTable">
+                <caption>Observed liquidation metrics over the shared UTC sample day</caption>
+                <thead><tr><th scope="col">Venue</th><th scope="col">Markets</th><th scope="col">Fills</th><th scope="col">Notional</th><th scope="col">Per common day</th><th scope="col">Mean fill</th><th scope="col">Long / short</th><th scope="col">Backstop fills</th></tr></thead>
+                <tbody>{data.venue_totals.map((venue) => (
+                  <tr key={venue.venue}><th scope="row"><Link href={`/venues/${encodeURIComponent(venue.venue)}`}>{venue.venue}</Link></th><td>{fmt(venue.markets)}</td><td>{fmt(venue.fills)}</td><td>{usd(venue.notional_usdc)}</td><td>{usd(Number(venue.notional_usdc) / data.observatory.common_coverage.days)}</td><td>{usd(Number(venue.notional_usdc) / Math.max(1, venue.fills))}</td><td>{usd(venue.long_notional_usdc ?? 0)} / {usd(venue.short_notional_usdc ?? 0)}</td><td>{fmt(venue.backstop_fills)}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </Panel>
+          <Panel title="Market-by-venue matrix" note="Rows combine matching coin and asset class across venues. Zero means no liquidation fill was recorded in this complete sample day; it does not indicate whether the venue listed the market.">
+            <MarketVenueMatrix markets={data.markets} venues={data.venue_totals.map((venue) => venue.venue)} />
+          </Panel>
+        </>
       )}
       {tool === "heatmap" && (
         <Panel
@@ -335,10 +355,17 @@ export default function ToolPage() {
         </>
       )}
       {tool === "data" && (
-        <Panel
-          title="Source coverage and lineage"
-          note="Coverage ranges reflect the published source inventory; local records are limited to the sample date listed above."
-        >
+        <>
+          <Panel title="Data Coverage Observatory" note="Each day distinguishes locally observed data, verified zero liquidation activity, source inventory gaps, unavailable archive history, and source data not included in the local sample.">
+            <CoverageObservatory calendar={data.observatory.calendar} />
+          </Panel>
+          <Panel title="Snapshot quality" note="Counts are computed from the loaded source files. Duplicate keys are dataset-specific: exact duplicate liquidation rows, repeated candle market-minute keys, and repeated order-book market timestamps.">
+            <QualitySummary quality={data.observatory.quality} />
+          </Panel>
+          <Panel
+            title="Source coverage and lineage"
+            note="Coverage ranges are read from the pinned source inventory and dataset analysis; local state comes from the ingestion manifest."
+          >
           <div className="coverageFact">
             <b>Source</b>
             <a
@@ -368,11 +395,13 @@ export default function ToolPage() {
           <div className="coverageFact">
             <b>Limits</b>
             <span>
-              Other dates are unavailable locally. Missing candle and book
-              coverage is never filled with fabricated values.
+              Candle and book observations are loaded for the selected UTC
+              day. Liquidations come from the locally loaded monthly file;
+              other months are available at source but are not loaded locally.
             </span>
           </div>
-        </Panel>
+          </Panel>
+        </>
       )}
       {tool === "methodology" && (
         <Panel
@@ -496,6 +525,68 @@ export default function ToolPage() {
 }
 function mean(x: number[]) {
   return x.length ? x.reduce((a, b) => a + b, 0) / x.length : 0;
+}
+function VenueSmallMultiple({ venue, rows }: { venue: string; rows: Data["venue_liquidations_by_minute"] }) {
+  const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, long: 0, short: 0 }));
+  for (const row of rows) {
+    if (row.venue !== venue) continue;
+    const hour = Number(row.timestamp_utc.slice(11, 13));
+    hours[hour].long += Number(row.long_notional_usdc ?? 0);
+    hours[hour].short += Number(row.short_notional_usdc ?? 0);
+  }
+  const max = Math.max(1, ...hours.map((hour) => hour.long + hour.short));
+  return <div className="venueSmall"><b>{venue}</b><svg viewBox="0 0 240 76" role="img" aria-label={`${venue} long and short liquidation notional by UTC hour`}>{hours.map((hour) => {
+    const x = hour.hour * 10;
+    const longHeight = hour.long / max * 54;
+    const shortHeight = hour.short / max * 54;
+    return <g key={hour.hour}><rect x={x + 1} y={64 - longHeight} width="7" height={longHeight} fill="#ff626d"><title>{String(hour.hour).padStart(2, "0")}:00 UTC · long positions · {usd(hour.long)}</title></rect><rect x={x + 1} y={64 - longHeight - shortHeight} width="7" height={shortHeight} fill="#35d5b2"><title>{String(hour.hour).padStart(2, "0")}:00 UTC · short positions · {usd(hour.short)}</title></rect></g>;
+  })}<line x1="0" y1="64.5" x2="240" y2="64.5" stroke="#303b49" /></svg><div><span>00</span><span>06</span><span>12</span><span>18</span><span>24 UTC</span></div></div>;
+}
+function MarketVenueMatrix({ markets, venues }: { markets: Data["markets"]; venues: string[] }) {
+  const instruments = new Map<string, { coin: string; asset_class: string; perVenue: Map<string, Data["markets"][number]> }>();
+  for (const market of markets) {
+    const key = `${market.asset_class}|${market.coin}`;
+    const entry = instruments.get(key) ?? { coin: market.coin, asset_class: market.asset_class, perVenue: new Map() };
+    entry.perVenue.set(market.venue, market);
+    instruments.set(key, entry);
+  }
+  const rows = [...instruments.entries()].map(([key, value]) => ({ key, ...value, total: [...value.perVenue.values()].reduce((sum, market) => sum + Number(market.notional_usdc), 0) })).sort((a, b) => b.total - a.total);
+  const max = Math.max(1, ...markets.map((market) => Number(market.notional_usdc)));
+  return <div className="venueMatrixWrap"><table className="venueMatrix"><caption>Executed liquidation notional by instrument and venue, {markets.length} market identities</caption><thead><tr><th scope="col">Instrument</th>{venues.map((venue) => <th scope="col" key={venue}>{venue}</th>)}</tr></thead><tbody>{rows.map((row) => <tr key={row.key}><th scope="row"><b>{row.coin}</b><small>{row.asset_class} · all venue identities</small></th>{venues.map((venue) => {
+    const market = row.perVenue.get(venue);
+    const notional = Number(market?.notional_usdc ?? 0);
+    return <td key={venue} style={{ "--matrix-heat": `${market ? 0.12 + 0.72 * notional / max : 0}` } as React.CSSProperties} title={market ? `${row.coin} · ${venue} · ${fmt(market.fills)} fills · ${usd(notional)}` : `${row.coin} · ${venue} · no liquidation fills in this complete sample day`}><b>{usd(notional)}</b><small>{fmt(market?.fills ?? 0)} fills</small></td>;
+  })}</tr>)}</tbody></table></div>;
+}
+const coverageStates = [
+  ["observed", "Observed locally"],
+  ["zero_activity", "Confirmed zero liquidations"],
+  ["missing", "Missing source file"],
+  ["unavailable", "Outside source history"],
+  ["partial", "Available at source, not loaded"],
+] as const;
+function CoverageObservatory({ calendar }: { calendar: Data["observatory"]["calendar"] }) {
+  const datasets = [
+    ["liquidations", "Liquidations"],
+    ["candles_1m", "1m candles"],
+    ["orderbooks_perps", "Perpetual order books"],
+  ];
+  const counts = Object.fromEntries(coverageStates.map(([state]) => [state, calendar.reduce((sum, day) => sum + Object.values(day.datasets).filter((value) => value === state).length, 0)]));
+  const months = calendar.map((day, index) => ({ month: day.date_utc.slice(0, 7), index })).filter(({ month }, index, all) => index === 0 || month !== all[index - 1]?.month);
+  return <div className="coverageObservatory"><div className="coverageTimelineScroller" style={{ "--coverage-days": calendar.length } as React.CSSProperties}><div className="coverageDateAxis">{months.map(({ month, index }) => <span key={month} style={{ left: `${index * 8}px` }}>{month}</span>)}</div>{datasets.map(([key, label]) => <div className="coverageTimelineRow" key={key}><b>{label}</b><div className="coverageTimeline" role="img" aria-label={`${label} coverage across ${calendar[0]?.date_utc} to ${calendar.at(-1)?.date_utc}`}>{calendar.map((day) => <i key={day.date_utc} className={`coverageDay coverage-${day.datasets[key]}`} title={`${label} · ${day.date_utc} · ${day.datasets[key]}`} />)}</div></div>)}</div><div className="coverageLegend">{coverageStates.map(([state, label]) => <span key={state}><i className={`coverageDay coverage-${state}`} />{label} <b>{counts[state] ?? 0}</b></span>)}</div><p className="coverageExplanation">Source-file presence comes from the pinned inventory. “Observed locally” means the ingestion manifest includes the file. Zero activity is assigned only to a day inside a locally loaded liquidation month with no recorded fills. “Available at source, not loaded” marks partial local archive coverage; it does not claim missing records at the source.</p></div>;
+}
+function QualitySummary({ quality }: { quality: Data["observatory"]["quality"] }) {
+  const metrics: Array<[string, string]> = [
+    ["Duplicate liquidation rows", "duplicate_liquidation_rows"],
+    ["Repeated candle market-minute keys", "duplicate_candle_minutes"],
+    ["Repeated order-book snapshots", "duplicate_orderbook_snapshots"],
+    ["Duplicate files skipped", "duplicate_skipped_files"],
+    ["Quarantined files", "quarantined_files"],
+    ["Invalid OHLC rows", "invalid_ohlc_rows"],
+    ["Invalid or empty book sides", "invalid_or_empty_orderbook_sides"],
+    ["Crossed book quotes", "crossed_orderbook_quotes"],
+  ];
+  return <div className="qualityGrid">{metrics.map(([label, key]) => <div className="qualityMetric" key={key}><span>{label}</span><b>{quality[key] === null || quality[key] === undefined ? "Not measured" : fmt(quality[key] as number)}</b></div>)}</div>;
 }
 function Shell({
   title,

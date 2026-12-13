@@ -366,6 +366,58 @@
     padding: 9px 10px;
   }
 }
+.venueSmallMultiples { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; padding: 4px 16px 18px; }
+.venueSmallLink { min-width: 0; text-decoration: none; }
+.venueSmall { padding: 10px 12px 7px; background: #0d131a; border: 1px solid #252f3a; border-radius: 6px; }
+.venueSmall > b { display: block; margin-bottom: 3px; color: #e5edf5; font-size: 11px; text-transform: capitalize; }
+.venueSmall svg { display: block; width: 100%; height: auto; }
+.venueSmall > div { display: flex; justify-content: space-between; color: #758394; font: 8px ui-monospace,monospace; }
+.venueCompareWrap,.venueMatrixWrap { overflow: auto; padding: 0 16px 16px; }
+.venueCompareTable,.venueMatrix { width: 100%; min-width: 880px; border-collapse: collapse; font-size: 10px; text-align: right; }
+.venueCompareTable caption,.venueMatrix caption { padding: 0 0 9px; color: #8391a1; text-align: left; }
+.venueCompareTable th,.venueCompareTable td,.venueMatrix th,.venueMatrix td { padding: 9px 10px; border-bottom: 1px solid #222c37; white-space: nowrap; }
+.venueCompareTable thead th,.venueMatrix thead th { color: #8391a1; font-weight: 500; }
+.venueCompareTable tbody th,.venueMatrix tbody th { text-align: left; color: #dce5ee; font-weight: 600; }
+.venueCompareTable tbody th a { color: #80d7cb; text-decoration: none; text-transform: capitalize; }
+.venueCompareTable tbody td,.venueMatrix tbody td { color: #c4d0dc; font-variant-numeric: tabular-nums; }
+.venueMatrix { min-width: 760px; }
+.venueMatrix thead th { position: sticky; top: 0; z-index: 1; background: #10151d; text-transform: capitalize; }
+.venueMatrix tbody th small,.venueMatrix tbody td small { display: block; margin-top: 4px; color: #718093; font-size: 8px; font-weight: 400; }
+.venueMatrix tbody td { background: color-mix(in srgb,#24a997 calc(var(--matrix-heat) * 100%),#10151d); }
+.coverageTimelineScroller { overflow-x: auto; padding: 20px 16px 14px; }
+.coverageDateAxis { position: relative; width: calc(var(--coverage-days) * 8px); height: 22px; margin-left: 145px; color: #8391a1; font: 9px ui-monospace,monospace; }
+.coverageDateAxis span { position: absolute; top: 0; white-space: nowrap; }
+.coverageTimelineRow { display: grid; grid-template-columns: 135px max-content; gap: 10px; align-items: center; min-height: 24px; }
+.coverageTimelineRow > b { color: #c5cfda; font-size: 10px; white-space: nowrap; }
+.coverageTimeline { display: grid; grid-template-columns: repeat(var(--coverage-days),7px); gap: 1px; width: max-content; }
+.coverageDay { display: block; width: 7px; height: 14px; border-radius: 2px; background: #29313b; }
+.coverage-observed { background: #45d6b5; }
+.coverage-zero_activity { background: #91dc77; }
+.coverage-missing { background: #ef6672; }
+.coverage-unavailable { background: #252b34; }
+.coverage-partial { background: #e6b450; }
+.coverageLegend { display: flex; flex-wrap: wrap; gap: 9px 18px; padding: 0 16px 12px; color: #aebac7; font-size: 9px; }
+.coverageLegend span { display: flex; align-items: center; gap: 6px; }
+.coverageLegend .coverageDay { width: 9px; height: 9px; }
+.coverageLegend b { color: #e2eaf2; font-family: ui-monospace,monospace; }
+.coverageExplanation { margin: 0 16px 16px; max-width: 1000px; color: #8290a0; font-size: 10px; line-height: 1.6; }
+.qualityGrid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; padding: 0 16px 16px; }
+.qualityMetric { display: flex; flex-direction: column; gap: 9px; padding: 12px; background: #0d131a; border: 1px solid #242e39; border-radius: 5px; }
+.qualityMetric span { color: #8795a5; font-size: 9px; }
+.qualityMetric b { color: #e5edf5; font: 16px ui-monospace,monospace; }
+.venueDetailMetrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; padding: 12px 16px; }
+.venueDetailMetrics > div { display: grid; gap: 7px; padding: 11px; background: #0d131a; border: 1px solid #242e39; border-radius: 4px; }
+.venueDetailMetrics span { color: #8795a5; font-size: 9px; }
+.venueDetailMetrics b { color: #e5edf5; font-size: 14px; font-variant-numeric: tabular-nums; }
+.venueDetailChart { margin: 8px 16px 16px; padding: 12px; background: #0d131a; border: 1px solid #242e39; border-radius: 5px; }
+.venueDetailChart h3 { margin: 0 0 8px; color: #cbd5e0; font-size: 10px; font-weight: 500; }
+.venueDetailChart svg { display: block; width: 100%; height: auto; }
+.venueDetailTicks { display: flex; justify-content: space-between; color: #718093; font: 8px ui-monospace,monospace; }
+@media (max-width: 760px) {
+  .venueSmallMultiples { grid-template-columns: 1fr; }
+  .qualityGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .venueDetailMetrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
 .replayChart {
   height: 230px;
   padding: 10px 16px 0;
