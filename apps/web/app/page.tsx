@@ -16,7 +16,9 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { hierarchy, treemap, treemapSquarify } from "d3";
+import { createChart, createSeriesMarkers, HistogramSeries, LineSeries, type UTCTimestamp } from "lightweight-charts";
+import { useEffect, useRef, useState } from "react";
 
 type Point = {
   timestamp_utc: string;
@@ -41,6 +43,7 @@ type Book = {
   bid_depth_top20_usdc: string;
   ask_depth_top20_usdc: string;
 };
+type EventEpisode = { peak_ms: number; start_ms: number; end_ms: number; total_notional: number };
 type Overview = {
   date_utc: string;
   source_revision: string;
@@ -62,9 +65,20 @@ type Overview = {
     notional_usdc: string;
     transactions: number;
   }>;
+  markets: Array<{
+    market_id: string; venue: string; asset_class: string; coin: string;
+    fills: number; notional_usdc: string; transactions: number;
+    long_fills: number; short_fills: number;
+    long_notional_usdc: string | null; short_notional_usdc: string | null;
+  }>;
+  market_liquidations_by_minute: Array<{ market_id: string; timestamp_utc: string; long_notional_usdc: string | null; short_notional_usdc: string | null; unknown_notional_usdc: string | null; fills: number }>;
+  daily_liquidation_activity: Array<{ market_id: string; date_utc: string; fills: number; notional_usdc: string }>;
+  largest_fills: Array<{ venue: string; asset_class: string; coin: string; timestamp_utc: string; position_side: string | null; price: string; size: string; notional_usdc: string }>;
+  liquidation_size_distribution: Array<{ market_id: string; bucket: number; min_notional_usdc: string; max_notional_usdc: string; fills: number }>;
   venue_totals: Array<{ venue: string; fills: number; notional_usdc: string }>;
   btc_liquidations_by_minute: Point[];
   btc_candles_1m: Candle[];
+  market_candles_15m: Array<{ market_id: string; timestamp_utc: string; close: string }>;
   btc_orderbook_features_1m: Book[];
 };
 const nav = [
@@ -123,30 +137,18 @@ const usd = (value: string | number) =>
     notation: "compact",
     maximumFractionDigits: 2,
   }).format(Number(value));
-const fullUsd = (value: string | number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 2,
-  }).format(Number(value));
-
 export default function Home() {
   const [drawer, setDrawer] = useState(false);
   const [theme, setTheme] = useState(false);
   const [data, setData] = useState<Overview | null>(null);
-  const [cascadeCount, setCascadeCount] = useState<number | null>(null);
+  const [venueFilter, setVenueFilter] = useState("all");
+  const [marketFilter, setMarketFilter] = useState("all");
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/v1/overview", { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => {
         if (d?.summary) setData(d as Overview);
-      })
-      .catch(() => {});
-    fetch("/api/v1/cascades", { signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((c) => {
-        if (Array.isArray(c?.episodes)) setCascadeCount(c.episodes.length);
       })
       .catch(() => {});
     return () => controller.abort();
@@ -160,6 +162,24 @@ export default function Home() {
       })
     : null;
   const sample = data !== null;
+  const filteredMarkets = (data?.markets ?? []).filter((market) =>
+    (venueFilter === "all" || market.venue === venueFilter) &&
+    (marketFilter === "all" || market.market_id === marketFilter),
+  );
+  const filteredIds = new Set(filteredMarkets.map((market) => market.market_id));
+  const filteredNotional = filteredMarkets.reduce((sum, market) => sum + Number(market.notional_usdc), 0);
+  const filteredFills = filteredMarkets.reduce((sum, market) => sum + market.fills, 0);
+  const filteredVenues = new Set(filteredMarkets.map((market) => market.venue)).size;
+  const cascadeEvents = data ? detectFilteredCascades(data, filteredIds) : [];
+  const largestEpisode = cascadeEvents.reduce<EventEpisode | null>((largest, event) => !largest || event.total_notional > largest.total_notional ? event : largest, null);
+  const referenceDepthAvailable = (marketFilter === "all" || marketFilter === "hyperliquid|perp|BTC") && (venueFilter === "all" || venueFilter === "hyperliquid");
+  const filteredVenueTotals = filteredMarkets.reduce((totals, market) => {
+    const total = totals.get(market.venue) ?? { venue: market.venue, fills: 0, notional_usdc: 0 };
+    total.fills += market.fills;
+    total.notional_usdc += Number(market.notional_usdc);
+    totals.set(market.venue, total);
+    return totals;
+  }, new Map<string, { venue: string; fills: number; notional_usdc: number }>());
   const books = data?.btc_orderbook_features_1m ?? [];
   const avgDepth = books.length
     ? books.reduce(
@@ -318,6 +338,18 @@ export default function Home() {
                 <span className="miniLabel">SAMPLE WINDOW · UTC</span>
                 <b>{sample ? selectedDate : "No local sample loaded"}</b>
               </div>
+              <label className="overviewFilter">Venue
+                <select value={venueFilter} onChange={(event) => { setVenueFilter(event.target.value); setMarketFilter("all"); }}>
+                  <option value="all">All venues</option>
+                  {(data?.venue_totals ?? []).map((venue) => <option key={venue.venue} value={venue.venue}>{venue.venue}</option>)}
+                </select>
+              </label>
+              <label className="overviewFilter">Market
+                <select value={marketFilter} onChange={(event) => setMarketFilter(event.target.value)}>
+                  <option value="all">All markets</option>
+                  {filteredMarkets.map((market) => <option key={market.market_id} value={market.market_id}>{market.coin} · {market.venue}</option>)}
+                </select>
+              </label>
             </div>
             <Link className="textButton" href="/data">
               Coverage details <span>→</span>
@@ -326,11 +358,11 @@ export default function Home() {
           <section className="metricGrid">
             <Metric
               title="LIQUIDATION NOTIONAL"
-              value={data ? usd(data.summary.executed_fill_notional_usdc) : "—"}
+              value={data ? usd(filteredNotional) : "—"}
               unit={data ? "USDC" : "USD"}
               detail={
                 data
-                  ? "Absolute executed fill notional · selected UTC day"
+                  ? "Absolute executed fill notional · filtered sample day"
                   : "Requires local liquidation data"
               }
               icon={<ArrowDownRight size={15} />}
@@ -338,35 +370,33 @@ export default function Home() {
             />
             <Metric
               title="FORCED FILLS"
-              value={data ? number(data.summary.fills) : "—"}
+              value={data ? number(filteredFills) : "—"}
               unit="fills"
               detail={
                 data
-                  ? `${number(data.summary.markets)} markets · ${data.summary.venues} venues`
+                  ? `${number(filteredMarkets.length)} markets · ${filteredVenues} venues`
                   : "No records loaded"
               }
               icon={<Activity size={15} />}
               accent="neutral"
             />
             <Metric
-              title="CASCADE EPISODES"
-              value={cascadeCount === null ? "—" : number(cascadeCount)}
-              unit="candidates"
+              title="LARGEST CASCADE CANDIDATE"
+              value={largestEpisode ? usd(largestEpisode.total_notional) : "None"}
+              unit="observed notional"
               detail={
-                cascadeCount === null
-                  ? "Detector unavailable"
-                  : "Observed clusters · open replay to inspect"
+                largestEpisode ? `Peak ${new Date(largestEpisode.peak_ms).toISOString().slice(11, 16)} UTC · ${cascadeEvents.length} candidates · current filters` : "No detected candidates under the current filters"
               }
               icon={<Waves size={15} />}
               accent="amber"
             />
             <Metric
               title="BTC TOP-20 DEPTH"
-              value={data ? usd(avgDepth) : "—"}
+              value={data && referenceDepthAvailable ? usd(avgDepth) : "—"}
               unit={data ? "USDC" : "USD"}
               detail={
                 data
-                  ? `Mean bid + ask depth · spread ${avgSpread.toFixed(2)} bps`
+                  ? referenceDepthAvailable ? `BTC reference · mean depth · ${avgSpread.toFixed(2)} bps spread` : "BTC reference is outside the selected market filter"
                   : "Books begin Dec 15, 2025"
               }
               icon={<Layers3 size={15} />}
@@ -402,7 +432,7 @@ export default function Home() {
                 </div>
               </div>
               {sample ? (
-                <SampleChart data={data} />
+                <LightweightStressChart data={data} marketIds={filteredIds} marketFilter={marketFilter} venueFilter={venueFilter} episodes={cascadeEvents} />
               ) : (
                 <div className="emptyChart">
                   <div className="chartGridlines">
@@ -472,7 +502,7 @@ export default function Home() {
               </div>
               {sample ? (
                 <div className="marketRows">
-                  {data.top_markets.slice(0, 7).map((m, i) => (
+                  {filteredMarkets.slice(0, 7).map((m, i) => (
                     <div className="marketRow" key={m.market_id}>
                       <span className="marketRank">
                         {String(i + 1).padStart(2, "0")}
@@ -568,13 +598,13 @@ export default function Home() {
                 </div>
               </div>
               <div className="venueRows">
-                {data.venue_totals.map((v) => (
+                {[...filteredVenueTotals.values()].sort((a, b) => b.notional_usdc - a.notional_usdc).map((v) => (
                   <div className="venueRow" key={v.venue}>
                     <b>{v.venue}</b>
                     <div className="venueBar">
                       <i
                         style={{
-                          width: `${Math.max(2, (Number(v.notional_usdc) / Number(data.venue_totals[0].notional_usdc)) * 100)}%`,
+                          width: `${Math.max(2, (Number(v.notional_usdc) / Math.max(1, ...[...filteredVenueTotals.values()].map((row) => row.notional_usdc))) * 100)}%`,
                         }}
                       />
                     </div>
@@ -584,6 +614,32 @@ export default function Home() {
                 ))}
               </div>
             </section>
+          )}
+          {sample && (
+            <div className="overviewVisualGrid">
+              <section className="panel overviewVisual" id="treemap">
+                <div className="panelHeader"><div><div className="sectionEyebrow">MARKET SHARE</div><h2>Liquidation notional by market</h2><p>Area represents absolute executed fill notional · filtered sample day</p></div></div>
+                <MarketTreemap markets={filteredMarkets} />
+              </section>
+              <section className="panel overviewVisual">
+                <div className="panelHeader"><div><div className="sectionEyebrow">DAILY ACTIVITY</div><h2>{new Date(`${data.date_utc.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })} calendar</h2><p>Liquidation activity in the published monthly source file</p></div></div>
+                <ActivityCalendar month={data.date_utc.slice(0, 7)} days={aggregateDays(data.daily_liquidation_activity.filter((row) => filteredIds.has(row.market_id)))} />
+              </section>
+              <section className="panel overviewVisual">
+                <div className="panelHeader"><div><div className="sectionEyebrow">POSITION COMPOSITION</div><h2>Long and short closures</h2><p>Counts and notional for selected markets</p></div></div>
+                <SideComposition markets={filteredMarkets} />
+              </section>
+              <section className="panel overviewVisual">
+                <div className="panelHeader"><div><div className="sectionEyebrow">FILL SIZE</div><h2>Liquidation size distribution</h2><p>Within-market deciles, filtered by selection</p></div></div>
+                <SizeDistribution rows={data.liquidation_size_distribution.filter((row) => filteredIds.has(row.market_id))} />
+              </section>
+              <section className="panel overviewVisual largestPanel">
+                <div className="panelHeader"><div><div className="sectionEyebrow">LARGEST OBSERVATIONS</div><h2>Largest recorded fills</h2><p>Ranked by absolute execution price × size · UTC</p></div></div>
+                <div className="largestFillRows">{data.largest_fills.filter((fill) => venueFilter === "all" || fill.venue === venueFilter).filter((fill) => marketFilter === "all" || `${fill.venue}|${fill.asset_class}|${fill.coin}` === marketFilter).slice(0, 8).map((fill, index) => (
+                  <div className="largestFillRow" key={`${fill.timestamp_utc}-${fill.venue}-${index}`}><span>{String(index + 1).padStart(2, "0")}</span><b>{fill.coin}<small>{fill.venue} · {fill.position_side ?? "side unavailable"} · {fill.timestamp_utc.slice(11, 16)}</small></b><em>{usd(fill.notional_usdc)}</em></div>
+                ))}</div>
+              </section>
+            </div>
           )}
           <section className="panel coveragePanel" id="coverage">
             <div className="panelHeader coverageHeader">
@@ -716,123 +772,138 @@ function DepthStat({
 function avg(values: number[]) {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
 }
-function SampleChart({ data }: { data: Overview }) {
-  const candles = data.btc_candles_1m;
-  const first = Number(candles[0]?.close ?? 0);
-  const returns = candles.map((c) =>
-    first ? (Number(c.close) / first - 1) * 100 : 0,
+function detectFilteredCascades(data: Overview, marketIds: Set<string>): EventEpisode[] {
+  const dayStart = Date.parse(`${data.date_utc}T00:00:00Z`);
+  const minutes = Array.from({ length: 1440 }, () => 0);
+  for (const row of data.market_liquidations_by_minute) {
+    if (!marketIds.has(row.market_id)) continue;
+    const index = Math.floor((Date.parse(row.timestamp_utc) - dayStart) / 60000);
+    if (index >= 0 && index < minutes.length) minutes[index] += Number(row.long_notional_usdc ?? 0) + Number(row.short_notional_usdc ?? 0) + Number(row.unknown_notional_usdc ?? 0);
+  }
+  const active: number[] = [];
+  const quantile = (values: number[], probability: number) => values[Math.round((values.length - 1) * probability)] ?? 0;
+  for (let index = 20; index < minutes.length; index += 1) {
+    const history = minutes.slice(Math.max(0, index - 60), index).sort((a, b) => a - b);
+    const median = quantile(history, 0.5);
+    const deviations = history.map((value) => Math.abs(value - median)).sort((a, b) => a - b);
+    const threshold = Math.max(median + 6 * 1.4826 * quantile(deviations, 0.5), 100_000);
+    if (minutes[index] > threshold) active.push(index);
+  }
+  const groups: number[][] = [];
+  for (const minute of active) {
+    const current = groups.at(-1);
+    if (!current || minute - current.at(-1)! > 3) groups.push([minute]);
+    else current.push(minute);
+  }
+  return groups.filter((group) => group.length >= 3).map((group) => {
+    const peakMinute = group.reduce((peak, minute) => minutes[minute] > minutes[peak] ? minute : peak, group[0]);
+    return { start_ms: dayStart + group[0] * 60_000, end_ms: dayStart + (group.at(-1)! + 1) * 60_000, peak_ms: dayStart + peakMinute * 60_000, total_notional: group.reduce((sum, minute) => sum + minutes[minute], 0) };
+  });
+}
+function LightweightStressChart({ data, marketIds, marketFilter, venueFilter, episodes }: { data: Overview; marketIds: Set<string>; marketFilter: string; venueFilter: string; episodes: EventEpisode[] }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [startMinute, setStartMinute] = useState(0);
+  const [endMinute, setEndMinute] = useState(1439);
+  const selectedIds = [...marketIds].sort().join(",");
+  const priceMarketId = marketFilter !== "all" ? marketFilter : venueFilter === "all" || venueFilter === "hyperliquid" ? "hyperliquid|perp|BTC" : null;
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    const chart = createChart(element, {
+      width: element.clientWidth, height: 286,
+      layout: { background: { color: "transparent" }, textColor: "#8b98a9", fontFamily: "Inter, system-ui, sans-serif" },
+      grid: { vertLines: { color: "rgba(80, 95, 112, .14)" }, horzLines: { color: "rgba(80, 95, 112, .24)" } },
+      rightPriceScale: { borderColor: "#303b49", scaleMargins: { top: 0.12, bottom: 0.24 } },
+      leftPriceScale: { visible: false, scaleMargins: { top: 0.68, bottom: 0.04 } },
+      timeScale: { borderColor: "#303b49", timeVisible: true, secondsVisible: false, rightOffset: 2 },
+      crosshair: { vertLine: { color: "#75859a", labelBackgroundColor: "#253040" }, horzLine: { color: "#75859a", labelBackgroundColor: "#253040" } },
+    });
+    const price = chart.addSeries(LineSeries, { color: "#a7c7ff", lineWidth: 2, priceScaleId: "right", title: "BTC return (%)", lastValueVisible: false, priceLineVisible: false });
+    const long = chart.addSeries(HistogramSeries, { color: "rgba(255, 98, 109, .78)", priceScaleId: "left", title: "Long positions closed", lastValueVisible: false, priceLineVisible: false, base: 0 });
+    const short = chart.addSeries(HistogramSeries, { color: "rgba(53, 213, 178, .78)", priceScaleId: "left", title: "Short positions closed", lastValueVisible: false, priceLineVisible: false, base: 0 });
+    const selectedPrices = priceMarketId === "hyperliquid|perp|BTC" ? data.btc_candles_1m : priceMarketId ? data.market_candles_15m.filter((candle) => candle.market_id === priceMarketId) : [];
+    const firstClose = Number(selectedPrices[0]?.close ?? 0);
+    price.setData(selectedPrices.map((candle) => ({ time: Math.floor(Date.parse(candle.timestamp_utc) / 1000) as UTCTimestamp, value: firstClose ? (Number(candle.close) / firstClose - 1) * 100 : 0 })));
+    const selected = new Set(selectedIds.split(",").filter(Boolean));
+    const minuteMap = new Map<string, { long: number; short: number }>();
+    for (const row of data.market_liquidations_by_minute) {
+      if (!selected.has(row.market_id)) continue;
+      const minute = Math.floor(Date.parse(row.timestamp_utc) / 60000) * 60000;
+      const bucket = minuteMap.get(String(minute)) ?? { long: 0, short: 0 };
+      bucket.long += Number(row.long_notional_usdc ?? 0);
+      bucket.short += Number(row.short_notional_usdc ?? 0);
+      minuteMap.set(String(minute), bucket);
+    }
+    long.setData([...minuteMap.entries()].map(([minute, value]) => ({ time: Math.floor(Number(minute) / 1000) as UTCTimestamp, value: value.long })));
+    short.setData([...minuteMap.entries()].map(([minute, value]) => ({ time: Math.floor(Number(minute) / 1000) as UTCTimestamp, value: -value.short })));
+    const markers = episodes.flatMap((episode) => [
+      { time: Math.floor(episode.start_ms / 1000) as UTCTimestamp, position: "belowBar" as const, color: "#c39232", shape: "arrowUp" as const, text: "Start" },
+      { time: Math.floor(episode.peak_ms / 1000) as UTCTimestamp, position: "aboveBar" as const, color: "#f5b942", shape: "circle" as const, text: "Cascade peak" },
+      { time: Math.floor((episode.end_ms - 60_000) / 1000) as UTCTimestamp, position: "belowBar" as const, color: "#c39232", shape: "arrowDown" as const, text: "End" },
+    ]).sort((a, b) => Number(a.time) - Number(b.time));
+    if (markers.length) createSeriesMarkers(long, markers);
+    const dayStart = Date.parse(`${data.date_utc}T00:00:00Z`);
+    const from = Math.floor((dayStart + startMinute * 60000) / 1000) as UTCTimestamp;
+    const to = Math.floor((dayStart + endMinute * 60000) / 1000) as UTCTimestamp;
+    chart.timeScale().setVisibleRange({ from, to });
+    const resize = new ResizeObserver(() => chart.applyOptions({ width: element.clientWidth }));
+    resize.observe(element);
+    return () => { resize.disconnect(); chart.remove(); };
+  }, [data, selectedIds, priceMarketId, episodes, startMinute, endMinute]);
+  const label = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+  return <div className="lightweightChartWrap"><div className="chartRange"><label>From <input aria-label="Chart range start" type="range" min="0" max="1425" step="15" value={startMinute} onChange={(event) => setStartMinute(Math.min(Number(event.target.value), endMinute - 15))} /><b>{label(startMinute)}</b></label><label>To <input aria-label="Chart range end" type="range" min="15" max="1439" step="15" value={endMinute} onChange={(event) => setEndMinute(Math.max(Number(event.target.value), startMinute + 15))} /><b>{label(endMinute)}</b></label></div><div className="chartLegend"><span><i className="legendPrice" /> {priceMarketId ? `${priceMarketId.split("|").at(-1)} return` : "Price unavailable for this venue"}</span><span><i className="legendLong" /> Long closures</span><span><i className="legendShort" /> Short closures</span><span><i className="legendCascade" /> Cascade candidate</span></div><div className="chartCanvas" ref={host} role="img" aria-label={`Filtered liquidation activity and market price chart for ${data.date_utc} UTC`} /><p className="chartFootNote">Price is normalized to the first observed close for the selected market when available. Liquidation bars and cascade markers follow the selected filters. Other market prices use fifteen-minute candles; BTC uses one-minute candles. All times UTC.</p></div>;
+}
+
+function aggregateDays(rows: Overview["daily_liquidation_activity"]) {
+  const byDay = new Map<string, { date_utc: string; fills: number; notional_usdc: number }>();
+  for (const row of rows) {
+    const day = byDay.get(row.date_utc) ?? { date_utc: row.date_utc, fills: 0, notional_usdc: 0 };
+    day.fills += row.fills;
+    day.notional_usdc += Number(row.notional_usdc);
+    byDay.set(row.date_utc, day);
+  }
+  return [...byDay.values()];
+}
+function MarketTreemap({ markets }: { markets: Overview["markets"] }) {
+  type Datum = { market?: Overview["markets"][number]; value?: number; children?: Datum[] };
+  const root = treemap<Datum>().tile(treemapSquarify).size([720, 260]).paddingInner(3)(
+    hierarchy<Datum>({ children: markets.map((market) => ({ market, value: Number(market.notional_usdc) })) })
+      .sum((node) => node.value ?? 0)
+      .sort((a, b) => (b.value ?? 0) - (a.value ?? 0)),
   );
-  const maxAbs = Math.max(0.1, ...returns.map(Math.abs));
-  const y = (v: number) => 105 - (v / maxAbs) * 78;
-  const path = candles
-    .map(
-      (c, i) =>
-        `${i ? "L" : "M"} ${((i / Math.max(1, candles.length - 1)) * 1000).toFixed(2)} ${y(returns[i]).toFixed(2)}`,
-    )
-    .join(" ");
-  const notionalMax = Math.max(
-    1,
-    ...data.btc_liquidations_by_minute.map(
-      (p) =>
-        Number(p.long_notional_usdc ?? 0) + Number(p.short_notional_usdc ?? 0),
-    ),
-  );
-  return (
-    <div className="realChart">
-      <div className="chartGridlines">
-        <i />
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
-      <div className="realAxisY">
-        <span>+{maxAbs.toFixed(2)}%</span>
-        <span>0%</span>
-        <span>−{maxAbs.toFixed(2)}%</span>
-      </div>
-      <svg
-        viewBox="0 0 1000 200"
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={`BTC one-minute candle returns and liquidation fills for ${data.date_utc} UTC`}
-      >
-        <g className="liquidationBars">
-          {data.btc_liquidations_by_minute.map((p) => {
-            const minute = Math.max(
-              0,
-              Math.min(
-                1439,
-                (Date.parse(p.timestamp_utc) -
-                  Date.parse(`${data.date_utc}T00:00:00Z`)) /
-                  60000,
-              ),
-            );
-            const x = (minute / 1439) * 1000;
-            const long = Number(p.long_notional_usdc ?? 0),
-              short = Number(p.short_notional_usdc ?? 0),
-              scale = 48 / notionalMax;
-            return (
-              <g key={p.timestamp_utc}>
-                <rect
-                  x={x}
-                  y={190 - long * scale}
-                  width=".62"
-                  height={Math.max(0.3, long * scale)}
-                  fill="#ff626d"
-                >
-                  <title>
-                    {p.timestamp_utc} · long position closures · {fullUsd(long)}{" "}
-                    · {p.long_fills ?? 0} fills
-                  </title>
-                </rect>
-                <rect
-                  x={x}
-                  y={190 - long * scale - short * scale}
-                  width=".62"
-                  height={Math.max(0.3, short * scale)}
-                  fill="#35d5b2"
-                >
-                  <title>
-                    {p.timestamp_utc} · short position closures ·{" "}
-                    {fullUsd(short)} · {p.short_fills ?? 0} fills
-                  </title>
-                </rect>
-              </g>
-            );
-          })}
-        </g>
-        <path
-          d={path}
-          fill="none"
-          stroke="#a7c7ff"
-          strokeWidth="1.4"
-          vectorEffect="non-scaling-stroke"
-        >
-          <title>BTC close normalized to the first observed close</title>
-        </path>
-        <line
-          x1="0"
-          y1="190"
-          x2="1000"
-          y2="190"
-          stroke="#3a4653"
-          strokeWidth=".7"
-        />
-      </svg>
-      <div className="axisX">
-        {["00:00", "04:00", "08:00", "12:00", "16:00", "20:00", "24:00"].map(
-          (t) => (
-            <span key={t}>{t}</span>
-          ),
-        )}
-      </div>
-      <div className="chartFootNote">
-        Line: BTC close return since first candle · bars: BTC liquidation
-        notional by position side · UTC
-      </div>
-    </div>
-  );
+  const leaves = root.leaves();
+  if (!leaves.length) return <p className="chartEmpty">No markets match these filters.</p>;
+  return <svg className="marketTreemap" viewBox="0 0 720 260" role="img" aria-label="Market liquidation notional treemap">{leaves.map((leaf, i) => {
+    const market = leaf.data.market!;
+    const width = (leaf.x1 ?? 0) - (leaf.x0 ?? 0), height = (leaf.y1 ?? 0) - (leaf.y0 ?? 0);
+    return <g key={market.market_id}><rect x={leaf.x0} y={leaf.y0} width={width} height={height} rx="5" className={`treemapTile tile${i % 5}`}><title>{market.coin} · {market.venue} · {usd(market.notional_usdc)} · {number(market.fills)} fills</title></rect>{width > 58 && height > 34 && <text x={(leaf.x0 ?? 0) + 9} y={(leaf.y0 ?? 0) + 20}>{market.coin}</text>}{width > 82 && height > 52 && <text className="treemapValue" x={(leaf.x0 ?? 0) + 9} y={(leaf.y0 ?? 0) + 39}>{usd(market.notional_usdc)}</text>}</g>;
+  })}</svg>;
+}
+function ActivityCalendar({ month, days }: { month: string; days: Array<{ date_utc: string; fills: number; notional_usdc: number }> }) {
+  const daily = new Map(days.map((day) => [day.date_utc, day]));
+  const maximum = Math.max(1, ...days.map((day) => day.notional_usdc));
+  const [year, monthNumber] = month.split("-").map(Number);
+  const count = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  const offset = (new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay() + 6) % 7;
+  const cells = Array.from({ length: offset + count }, (_, index) => {
+    const dayNumber = index - offset + 1;
+    const date = dayNumber > 0 ? `${month}-${String(dayNumber).padStart(2, "0")}` : "";
+    return { date, day: date ? daily.get(date) : undefined };
+  });
+  return <div className="activityCalendar"><div className="calendarWeekdays">{["M", "T", "W", "T", "F", "S", "S"].map((label, i) => <span key={`${label}-${i}`}>{label}</span>)}</div><div className="calendarCells">{cells.map(({ date, day }, i) => <div key={date || `blank-${i}`} className={date ? "calendarCell" : "calendarCell calendarBlank"} style={day ? { opacity: 0.25 + 0.75 * day.notional_usdc / maximum } : undefined} title={!date ? undefined : day ? `${date} · ${number(day.fills)} fills · ${usd(day.notional_usdc)}` : `${date} · no liquidation rows in the monthly source file`}>{date ? Number(date.slice(-2)) : ""}</div>)}</div><p>Blank activity means the monthly liquidation file has no rows for that date. This describes liquidation events, not general trading activity.</p></div>;
+}
+function SideComposition({ markets }: { markets: Overview["markets"] }) {
+  const longs = markets.reduce((sum, market) => sum + Number(market.long_notional_usdc ?? 0), 0);
+  const shorts = markets.reduce((sum, market) => sum + Number(market.short_notional_usdc ?? 0), 0);
+  const fillsLong = markets.reduce((sum, market) => sum + market.long_fills, 0);
+  const fillsShort = markets.reduce((sum, market) => sum + market.short_fills, 0);
+  const total = longs + shorts;
+  return <div className="sideComposition"><div className="compositionBar"><i style={{ width: `${total ? longs / total * 100 : 0}%` }} /><i style={{ width: `${total ? shorts / total * 100 : 0}%` }} /></div><div className="compositionLegend"><span><i className="longDot" />Long positions closed <b>{usd(longs)}</b><small>{number(fillsLong)} fills</small></span><span><i className="shortDot" />Short positions closed <b>{usd(shorts)}</b><small>{number(fillsShort)} fills</small></span></div><p className="compositionNote">Unknown position-side fills are excluded from this split.</p></div>;
+}
+function SizeDistribution({ rows }: { rows: Overview["liquidation_size_distribution"] }) {
+  const buckets = Array.from({ length: 10 }, (_, index) => rows.filter((row) => row.bucket === index + 1).reduce((sum, row) => sum + row.fills, 0));
+  const max = Math.max(1, ...buckets);
+  return buckets.some(Boolean) ? <div className="sizeDistribution">{buckets.map((fills, i) => <div key={i} title={`Within-market size decile ${i + 1}: ${number(fills)} fills`}><i style={{ height: `${Math.max(2, fills / max * 100)}%` }} /><span>D{i + 1}</span></div>)}</div> : <p className="chartEmpty">No fill sizes match these filters.</p>;
 }
 function coverageStyle(start: string, end: string): React.CSSProperties {
   const min = Date.parse("2025-07-28T00:00:00Z"),
