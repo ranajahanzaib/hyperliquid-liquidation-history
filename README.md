@@ -115,7 +115,7 @@ make build        # Builds the Next.js production bundle
 
 The current release is a sample-scoped research application and does not yet normalize or query the full Parquet history. Fill-level pagination, all-market candles, fill-level replay, historical slippage, multi-period event studies, correlations, data exports, and browser end-to-end tests are not included. Docker and Compose files are provided for local deployment; hosted production deployment has not been verified.
 
-Further documentation: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [dataset analysis](docs/DATASET_ANALYSIS.md) · [cascade method](docs/CASCADE_DETECTION.md) · [order-book method](docs/ORDERBOOK_METHODOLOGY.md) · [performance](docs/PERFORMANCE.md) · [deployment](docs/DEPLOYMENT.md) · [limitations](docs/LIMITATIONS.md).
+Further documentation: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [dataset analysis](docs/DATASET_ANALYSIS.md) · [XYZ cash-open liquidation analysis](docs/XYZ_OPEN_ANALYSIS.md) · [cascade method](docs/CASCADE_DETECTION.md) · [order-book method](docs/ORDERBOOK_METHODOLOGY.md) · [performance](docs/PERFORMANCE.md) · [deployment](docs/DEPLOYMENT.md) · [limitations](docs/LIMITATIONS.md).
 
 ## Community
 
