@@ -13,7 +13,36 @@ make data-ingest PROFILE=research ARGS="--start 2026-10-01 --end 2026-10-31"
 make data-ingest PROFILE=full ARGS=--yes
 ```
 
-The downloader estimates transfer and disk use before downloading, applies bounded concurrency and retry/backoff, writes files atomically, verifies LFS payload SHA-256, and reuses verified files. It uses public Hugging Face URLs and does not access requester-pays S3. Raw payloads live under `data/raw/` and are ignored by Git.
+The downloader estimates transfer and disk use before downloading, applies bounded concurrency and retry/backoff, streams byte-progress events, writes files atomically, verifies LFS payload SHA-256, and reuses verified files. It uses public Hugging Face URLs and does not access requester-pays S3. Raw payloads live under `data/raw/` and are ignored by Git.
+
+Select source subsets during date-bounded downloads with `--datasets`:
+
+```sh
+make data-ingest PROFILE=research ARGS="--start 2026-10-01 --end 2026-10-31 --datasets liquidations,candles_1m"
+```
+
+The source partitions are monthly for liquidations and daily for candles/books. They are not partitioned by market or venue, so dataset/date filters select files while market/venue filters apply to local inspection rows:
+
+```sh
+cargo run -p reservoir -- inspect data/raw/liquidations/liquidations_2026-10.parquet coin,dex,timestamp --market BTC --venue hyperliquid
+```
+
+The inspection command returns up to 100 projected matching rows. Ingestion/download rejects `--market` and `--venue` instead of silently pretending to filter source files.
+
+## Import local Parquet
+
+`reservoir ingest` imports one or more source files or recursively scans directories. It infers the dataset from the parent folder or filename, validates required source columns and core records, copies accepted files atomically, and records SHA-256 checksums and outcomes in the shared ingestion manifest. Existing matching content is skipped. Files with unreadable Parquet schemas, missing required columns or values, invalid candle OHLC ranges, empty book sides, or a destination name collision are copied to a quarantine directory with a JSON reason sidecar. A file with any invalid rows is quarantined intact so no source rows are silently lost.
+
+```sh
+cargo run -p reservoir -- ingest /path/to/incoming \
+  --output data/raw \
+  --manifest data/manifests/ingestion-manifest.json \
+  --quarantine data/quarantine \
+  --datasets liquidations,candles_1m \
+  --start 2026-10-01 --end 2026-10-31
+```
+
+Dataset and date filters apply to source partition names. The ingester emits JSON-lines events for imported, skipped, quarantined, retried, and byte-progress outcomes; the manifest retains source revision, checksums, and file outcomes for audit and repeat ingestion.
 
 ## Processing flow
 

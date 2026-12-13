@@ -81,10 +81,12 @@ After `make setup`:
 - `make data-sample` — downloads the bounded sample profile.
 - `make data-ingest PROFILE=research ARGS="--start 2026-10-01 --end 2026-10-31"` — fetches selected date partitions with bounded concurrency and SHA-256 verification.
 - `make data-ingest PROFILE=full ARGS=--yes` — requests the full profile after printing its size estimate (omit `--yes` to confirm interactively for profiles over 1 GiB).
+- `make data-ingest PROFILE=research ARGS="--start 2026-10-01 --end 2026-10-31 --datasets liquidations,candles_1m"` — limits downloads to selected source subsets and date partitions. Source files are not partitioned by market or venue.
 - `make data-process` — generates `data/aggregates/sample-overview.json` using DuckDB.
 - `make data-validate` — checks schemas, UTC coverage, OHLC consistency, and empty/crossed order-book sides.
 - `cargo run -p reservoir -- inventory data/raw` — inventories local Parquet files and sizes.
-- `cargo run -p reservoir -- inspect data/raw/liquidations/liquidations_2026-10.parquet coin,dex,timestamp` — lazily reads and prints selected Parquet columns via Polars.
+- `cargo run -p reservoir -- ingest /path/to/incoming --output data/raw` — validates, de-duplicates, imports, or quarantines local source Parquet and updates the ingestion manifest.
+- `cargo run -p reservoir -- inspect data/raw/liquidations/liquidations_2026-10.parquet coin,dex,timestamp --market BTC --venue hyperliquid` — lazily projects and filters local Parquet rows via Polars.
 
 To refresh the local Python data environment directly:
 
