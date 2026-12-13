@@ -31,7 +31,10 @@ type Book = {
 };
 type Data = {
   top_markets: Market[];
-  venue_totals: Array<{ venue: string; fills: number; notional_usdc: string }>;
+  markets: Array<Market & { long_fills: number; short_fills: number; long_notional_usdc: string | null; short_notional_usdc: string | null }>;
+  venue_totals: Array<{ venue: string; fills: number; notional_usdc: string; markets: number; long_fills: number; short_fills: number; long_notional_usdc: string | null; short_notional_usdc: string | null; backstop_fills: number }>;
+  venue_liquidations_by_minute: Array<{ venue: string; timestamp_utc: string; notional_usdc: string; fills: number; long_notional_usdc: string | null; short_notional_usdc: string | null }>;
+  observatory: { common_coverage: { days: number; start_utc: string; end_exclusive_utc: string } };
   btc_candles_1m: Candle[];
   btc_orderbook_features_1m: Book[];
   date_utc: string;
@@ -113,7 +116,7 @@ export default function Detail() {
     }, 550);
     return () => window.clearTimeout(timer);
   }, [playing, replay, cursor]);
-  const market = data?.top_markets.find((m) => m.market_id === key);
+  const market = data?.markets.find((m) => m.market_id === key);
   const venue = data?.venue_totals.find((v) => v.venue === key);
   const btc = key === "BTC" || key === "hyperliquid|perp|BTC";
   const visibleEvents = useMemo(
@@ -225,9 +228,10 @@ export default function Detail() {
               </div>
             </div>
             <p className="featureNotice">
-              This payload includes the top twelve market groups and one BTC
-              reference candle/book series. No other market’s candle or
-              liquidity data is loaded.
+              This payload includes every market group in the sample day. The
+              detail view shows the market&rsquo;s liquidation totals; its
+              BTC candle and book panels remain reference-series views and do
+              not represent this market&rsquo;s own price or depth.
             </p>
           </section>
         )}
@@ -244,7 +248,7 @@ export default function Detail() {
             </Link>
           </section>
         )}
-        {tool === "venues" && venue && (
+        {tool === "venues" && data && venue && (
           <section className="featurePanel">
             <header>
               <div>
@@ -255,9 +259,17 @@ export default function Detail() {
                 </p>
               </div>
             </header>
+            <div className="venueDetailMetrics">
+              <div><span>Market groups</span><b>{venue.markets}</b></div>
+              <div><span>Mean fill notional</span><b>{money(Number(venue.notional_usdc) / Math.max(1, venue.fills))}</b></div>
+              <div><span>Common-period notional</span><b>{money(Number(venue.notional_usdc) / data.observatory.common_coverage.days)}</b></div>
+              <div><span>Backstop fills</span><b>{venue.backstop_fills}</b></div>
+            </div>
+            <VenueDetailTimeline venue={key} rows={data.venue_liquidations_by_minute} />
             <div className="marketDirectory">
-              {data?.top_markets
+              {data?.markets
                 .filter((m) => m.venue === key)
+                .sort((a, b) => Number(b.notional_usdc) - Number(a.notional_usdc))
                 .map((m) => (
                   <Link
                     className="directoryRow"
@@ -276,10 +288,7 @@ export default function Detail() {
                   </Link>
                 ))}
             </div>
-            <p className="featureNotice">
-              Only the sample’s twelve largest market groups are listed. Venue
-              comparisons are not adjusted for exposure or market coverage.
-            </p>
+            <p className="featureNotice">Market groups are ranked over the shared {data.observatory.common_coverage.days}-day UTC period. Missing rows mean no liquidation fill in this sample period, not an unlisted market. These figures are not adjusted for exposure.</p>
           </section>
         )}
         {tool === "cascades" && (
@@ -556,6 +565,21 @@ export default function Detail() {
       </div>
     </main>
   );
+}
+
+function VenueDetailTimeline({ venue, rows }: { venue: string; rows: Data["venue_liquidations_by_minute"] }) {
+  const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, long: 0, short: 0 }));
+  for (const row of rows) {
+    if (row.venue !== venue) continue;
+    const hour = Number(row.timestamp_utc.slice(11, 13));
+    hours[hour].long += Number(row.long_notional_usdc ?? 0);
+    hours[hour].short += Number(row.short_notional_usdc ?? 0);
+  }
+  const max = Math.max(1, ...hours.map((hour) => hour.long + hour.short));
+  return <div className="venueDetailChart"><h3>Long and short liquidation flow by UTC hour</h3><svg viewBox="0 0 720 140" role="img" aria-label={`${venue} liquidation flow by hour`}>
+    {hours.map((hour) => { const x = hour.hour * 30; const longHeight = hour.long / max * 105; const shortHeight = hour.short / max * 105; return <g key={hour.hour}><rect x={x + 3} y={126 - longHeight} width="11" height={longHeight} fill="#ff626d"><title>{String(hour.hour).padStart(2, "0")}:00 · long positions closed · {money(hour.long)}</title></rect><rect x={x + 3} y={126 - longHeight - shortHeight} width="11" height={shortHeight} fill="#35d5b2"><title>{String(hour.hour).padStart(2, "0")}:00 · short positions closed · {money(hour.short)}</title></rect></g>; })}
+    <line x1="0" y1="126.5" x2="720" y2="126.5" stroke="#303b49" />
+  </svg><div className="venueDetailTicks"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00 UTC</span></div></div>;
 }
 
 function chartPath(values: number[]) {
