@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import GlobalCommandBar from "@/components/global-command-bar";
+import { Providers } from "@/components/providers";
 import "./globals.css";
+
 export const metadata: Metadata = {
   title: "Reservoir | Liquidation Intelligence",
   description:
@@ -12,7 +16,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <Providers>
+          <Suspense fallback={<div className="globalCommandBar" aria-hidden="true" />}>
+            <GlobalCommandBar />
+          </Suspense>
+          {children}
+        </Providers>
+      </body>
     </html>
   );
 }
