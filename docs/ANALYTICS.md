@@ -1,13 +1,43 @@
-# Available analytics
+# Analytics
 
-The sample processor uses DuckDB over local source Parquet with `TimeZone='UTC'`.
+The current analytical product is a one-day sample overview. `scripts/data_process.py` queries local source Parquet with DuckDB in UTC, writes decimal values as strings, and preserves sparse observations. The Rust domain crate implements cascade candidate detection over minute activity. These outputs are descriptive and do not identify trader losses, causal contagion, or executable market impact.
 
-- Daily absolute executed fill notional is `SUM(ABS(price × size))`. It remains quote-currency notional; for the selected sample the quote is USDC. It is not realized PnL, trader loss, or a liquidation occurrence count.
-- Liquidated position side is derived from the documented `direction` suffix (`Long` or `Short`). Unknown semantics are retained as unknown; execution `side` is not used for this classification.
-- A liquidation row is a fill. Fills that share `tx_hash` can belong to one transaction; neither fill count nor unique transactions are presented as unique liquidation episodes.
-- BTC price is the one-minute Hyperliquid BTC perpetual close, normalized to the first observed close in the selected day. Missing candle observations are not filled in.
-- BTC liquidation bars group BTC/Hyperliquid perpetual fills by UTC minute and show long/short quote notional.
-- BTC top-20 depth sums observed price × size per side for each sampled book. Mean spread is `(best ask − best bid) / mid × 10,000` basis points. The mean top-20 bid/ask sum is across observed snapshots only.
-- One-minute order-book snapshots are not treated as a continuously reconstructed book. No market impact or execution quality is inferred.
+## Measures and interpretation
 
-The application includes a configurable sample cascade detector; its method and limits are documented in [cascade detection](CASCADE_DETECTION.md). Lead/lag analysis, event studies, and synchronized cross-market statistics are outside the current sample implementation.
+| Measure | Definition | Caveat |
+| --- | --- | --- |
+| Executed fill notional | `SUM(ABS(price × size))` | Quote notional (USDC for this sample), not PnL or loss |
+| Fill count | Number of liquidation rows | Several fills can belong to one transaction |
+| Transaction count | Distinct `tx_hash` within a market group | Not the count of liquidation episodes |
+| Position side | `direction` suffix (`Long`/`Short`) | Execution `side` has a different meaning; unknown remains unknown |
+| BTC return series | One-minute Hyperliquid BTC perpetual OHLC; UI rebases close to first observed value | Missing candle minutes are not filled |
+| BTC liquidation bars | Long/short notional grouped into UTC minute | BTC-only subset, unlike all-market overview totals |
+| Book depth | Sum of observed `price × quantity` over up to 20 levels per side | Sparse snapshots; not a continuous book or executable depth guarantee |
+| Spread | `(best ask − best bid) / midpoint × 10,000` basis points | Calculated from observed best quotes; no interpolation |
+
+Only the cascade detector treats missing minute rows within the selected complete liquidation day as zero activity. That assumption comes from the daily source file's coverage and must not be generalized to absent candles or order-book snapshots.
+
+## Reproduce the sample aggregates
+
+```sh
+make data-process
+make data-validate
+```
+
+Example all-market hourly totals using DuckDB:
+
+```sql
+SELECT date_trunc('hour', timestamp) AS hour_utc,
+       sum(abs(price * size)) AS executed_notional,
+       count(*) AS fills
+FROM read_parquet('data/raw/liquidations/liquidations_2026-10.parquet')
+WHERE CAST(timestamp AS DATE) = DATE '2026-10-08'
+GROUP BY hour_utc
+ORDER BY hour_utc;
+```
+
+To compare position-side totals, group by the source `direction` semantics rather than execution `side`. Keep `(dex, asset_class, coin)` in group-by keys to avoid cross-venue ticker collisions.
+
+## Not implemented
+
+Full-history baselines, lead/lag analysis, event studies, synchronized cross-market statistics, fill-level cascade replay, historical sweep slippage, and statistical causal inference are not provided. See [cascade detection](CASCADE_DETECTION.md), [order-book methodology](ORDERBOOK_METHODOLOGY.md), and [limitations](LIMITATIONS.md).

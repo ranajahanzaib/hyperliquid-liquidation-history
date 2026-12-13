@@ -1,25 +1,49 @@
 # Architecture
 
-## Implemented components
-
-`apps/web` is a Next.js App Router workstation. Its `/api/v1/overview` route serves a locally generated JSON payload and the overview pages render observed sample groupings. `scripts/data_discover.py` inventories the read-only Hugging Face metadata API and records a revision-pinned inventory. `scripts/data_ingest.py` downloads selected public Hugging Face Parquet files with retries, bounded concurrency, atomic writes and LFS SHA-256 verification. `scripts/data_process.py` uses DuckDB to aggregate the sample into an overview payload; `scripts/data_validate.py` checks the selected sample's schemas and basic invariants.
-
-The Cargo workspace contains `liquidation-domain` (identity, position-side semantics and prior-only cascade candidate detection), `liquidation-processing` (lazy Polars Parquet scan and candle validation), `liquidation-ingestion` (local Parquet inventory and downloader), `liquidation-api` (Axum sample endpoints), and the `reservoir` CLI. The Rust API reads the generated overview artifact. Dataset discovery and overview processing use Python and DuckDB.
-
-The Axum service serves sample-derived responses and does not query normalized Parquet. The processor writes a JSON overview; normalized Parquet publication and arbitrary analytical queries are outside the current implementation.
-
-## Target data flow
+Reservoir is a local-first research workstation. Its current data path is deliberately sample-scoped: Python discovers and downloads pinned public Parquet inputs, DuckDB computes one UTC day's overview, and the web app and Rust API read the generated JSON. Rust also contains ingestion, inspection, domain analytics, and API components; the presence of those crates does not imply a full-history warehouse is deployed.
 
 ```mermaid
 flowchart LR
-  HF[Hugging Face Parquet snapshot] --> ING[Resumable Rust ingestion]
-  LOCAL[User supplied Parquet] --> ING
-  ING --> RAW[Immutable raw files + manifest]
-  RAW --> PROC[Rust and Polars normalization]
-  PROC --> PARQ[Partitioned analytical Parquet]
-  PARQ --> DUCK[DuckDB query layer]
-  DUCK --> API[Axum API]
-  API --> WEB[Next.js research interface]
+  HF[Hugging Face dataset revision] --> INV[data-discover: source inventory]
+  HF --> DL[reservoir download: bounded, verified files]
+  DL --> RAW[data/raw: local Parquet]
+  RAW --> PROC[data-process: DuckDB sample aggregation]
+  PROC --> JSON[data/aggregates/sample-overview.json]
+  JSON --> WEB[Next.js workstation]
+  JSON --> API[Axum sample API]
+  WEB -->|cascade and snapshot requests| API
+  RAW --> VAL[data-validate: sample checks]
 ```
 
-The target data flow describes planned capabilities. Full-history normalization, multiple timeframe aggregates, historical baselines, fill-level replay and export, event studies, and production deployment controls are not included in the current implementation.
+## Components and ownership
+
+| Component | Responsibility | Current boundary |
+| --- | --- | --- |
+| `scripts/data_discover.py` | Record the upstream file inventory and revision | Public metadata; does not download payloads |
+| `crates/cli` (`reservoir`) | Inventory, inspect, and download Parquet profiles | Downloads are resumable and checksum-verified |
+| `scripts/data_process.py` | Aggregate source Parquet with DuckDB | Produces a single-day JSON overview, not normalized tables |
+| `scripts/data_validate.py` | Check source schemas and sample invariants | Checks selected source files only |
+| `crates/domain` | Identity semantics and prior-only cascade candidates | Detector is a research method, not a causal model |
+| `crates/api` | Serve sample summaries and cascade calculations | Loads one overview JSON at process start |
+| `apps/web` | Render the research UI and same-origin routes | All displayed history is bounded by local inputs |
+
+The Rust processing crate offers lazy Parquet inspection and candle validation. The sample processor is Python and DuckDB. There is no implemented atomic publication pipeline for partitioned analytical Parquet, no DuckDB-backed query service, and no full-history ingestion/normalization workflow yet.
+
+## Local request flow
+
+The browser fetches the generated overview through the Next.js route. Cascade and order-book snapshot requests are proxied by the web server to the Axum service using `ANALYTICS_API_URL`. The API reads `OVERVIEW_JSON` once at startup; regenerate the JSON and restart the API to load new data. Both services mount/read data without writing to the sample.
+
+## Rebuild and diagnose
+
+```sh
+make setup                 # first-time dependencies, sample, process, validation
+make data-process          # rebuild JSON after raw inputs or date selection change
+make data-validate         # validate selected source files
+cargo run -p reservoir -- inventory data/raw
+```
+
+If a source file is absent, run `make data-sample`. If API startup reports missing or invalid overview JSON, run `make data-process`; if the browser shows old data, restart both the API (which loads once) and the web development server. See [ingestion](INGESTION.md), [data quality](DATA_QUALITY.md), and [deployment](DEPLOYMENT.md).
+
+## Planned capabilities
+
+Partitioned normalized datasets, arbitrary analytical queries, all-market candle and book histories, fill-level replay/export, event studies, and hosted production controls are not part of the current implementation. See [limitations](LIMITATIONS.md) for interpretation boundaries.
