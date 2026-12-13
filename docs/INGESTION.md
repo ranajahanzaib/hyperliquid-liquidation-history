@@ -55,10 +55,12 @@ flowchart TD
   FETCH --> PARQ[local source Parquet]
   PARQ --> DUCK[DuckDB UTC aggregation]
   DUCK --> OUT[sample-overview.json]
+  PARQ --> CANON[reservoir normalize]
+  CANON --> TABLES[canonical Parquet and quarantine diagnostics]
   PARQ --> CHECK[data-validate]
 ```
 
-`make data-process` reads the three local subsets with DuckDB and creates a deterministic summary for the selected UTC date (default `2026-10-08`) at `data/aggregates/sample-overview.json`. It includes all-market liquidation summaries and BTC Hyperliquid perpetual candles, liquidation bars, and sampled top-20 book features. Use the Python script's `--date`, `--data-dir`, and `--output` options when processing another available day. The Rust `reservoir inspect` command uses lazy Polars scans for projected Parquet inspection; it does not perform the sample JSON aggregation.
+`make data-process` reads the three local subsets with DuckDB and creates a deterministic summary for the selected UTC date (default `2026-10-08`) at `data/aggregates/sample-overview.json`. It includes all-market liquidation summaries and BTC Hyperliquid perpetual candles, liquidation bars, and sampled top-20 book features. Use the Python script's `--date`, `--data-dir`, and `--output` options when processing another available day. The Rust `reservoir inspect` command uses lazy Polars scans for projected Parquet inspection; `reservoir normalize` creates canonical source-partition Parquet outputs. See [canonical processing](PROCESSING.md) for schemas, rollups, order-book features, slippage estimates, and quarantine behavior.
 
 ## Troubleshooting
 

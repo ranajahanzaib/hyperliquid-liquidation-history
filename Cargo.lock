@@ -1390,10 +1390,13 @@ dependencies = [
 name = "liquidation-processing"
 version = "0.1.0"
 dependencies = [
+ "hex",
  "liquidation-domain",
  "polars",
+ "polars-time",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror",
 ]
 
@@ -1723,6 +1726,7 @@ dependencies = [
  "polars-lazy",
  "polars-ops",
  "polars-parquet",
+ "polars-plan",
  "polars-sql",
  "polars-utils",
  "version_check",
@@ -1919,6 +1923,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b59262210ac41f3b30f49f46855501206eba27baaa6bd919545703bc706dd617"
 dependencies = [
  "bitflags",
+ "chrono-tz",
  "hashbrown 0.17.2",
  "num-traits",
  "polars-arrow",
@@ -2054,6 +2059,7 @@ dependencies = [
  "polars-utils",
  "rayon",
  "recursive",
+ "tokio",
 ]
 
 [[package]]
